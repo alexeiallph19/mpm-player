@@ -14,3 +14,6 @@ Parte de la interfaz del reproductor está basada en VLC for Android, proyecto d
 https://github.com/videolan/vlc-android
 
 MPM Player es un proyecto independiente, no oficial y no afiliado a VideoLAN.
+
+
+<!-- Build trigger for MPC-QT player UI update -->
