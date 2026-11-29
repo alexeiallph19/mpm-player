@@ -97,6 +97,7 @@ class MainActivity : AppCompatActivity() {
     private var displayUnderNotch = true
     private var aspectIndex = 0
     private var rotationMode = 0
+    private var orientationLocked = false
     private val speeds = floatArrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
     private var speedIndex = 2
     private val aspects = arrayOf("Original / automático", "16:9", "4:3", "1:1", "2.35:1", "Rellenar")
@@ -167,6 +168,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        rotationMode = 0
+        orientationLocked = false
         displayUnderNotch = getSharedPreferences("mpm_player", MODE_PRIVATE)
             .getBoolean("display_under_notch", true)
         applyDisplayUnderNotch()
@@ -1311,6 +1315,9 @@ class MainActivity : AppCompatActivity() {
         txtRemaining = findViewById(R.id.txtRemaining)
         btnScreenshotFloat = findViewById(R.id.btnScreenshotFloat)
         volumeSeekBar = findViewById(R.id.volumeSeekBar)
+        findViewById<ImageButton>(R.id.btnOrientationLock).setOnClickListener { toggleOrientationLock() }
+        findViewById<ImageButton>(R.id.btnStopIcon).setOnClickListener { stopPlaybackToLibrary() }
+        updateOrientationLockIcon()
         volumeSeekBar.max = 200
         volumeSeekBar.progress = (mediaPlayer?.volume ?: 100).coerceIn(0, 200)
         volumeSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -1362,27 +1369,15 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(editable: android.text.Editable?) = Unit
         })
         btnScreenshotFloat.setOnClickListener { takeScreenshot() }
-        findViewById<ImageButton>(R.id.btnAudioTrack).setOnClickListener {
-            mediaPlayer?.let { player -> player.volume = if (player.volume == 0) 100 else 0; volumeSeekBar.progress = player.volume }
-            showOsd(if ((mediaPlayer?.volume ?: 0) == 0) "Silencio" else "Sonido activado")
-        }
+        findViewById<ImageButton>(R.id.btnAudioTrack).setOnClickListener { showAudioSubsPanel("Audio") }
         btnScreenshotFloat.visibility = if (getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", true) && isControlsVisible) View.VISIBLE else View.GONE
-        findViewById<ImageButton>(R.id.btnRotateBottom).setOnClickListener { cycleRotation() }
+        findViewById<ImageButton>(R.id.btnRotateBottom).setOnClickListener { toggleOrientationLock() }
 
         btnPlay.setOnClickListener { togglePlayback() }
         btnCenterPlay.setOnClickListener { togglePlayback() }
         findViewById<Button>(R.id.btnPause).setOnClickListener { mediaPlayer?.pause() }
 
-        findViewById<Button>(R.id.btnStop).setOnClickListener {
-            mediaPlayer?.stop()
-            releaseCurrentAssetDescriptor()
-            welcomeScreen.visibility = View.VISIBLE
-            renderLibrary(libraryMode)
-            txtStatus.text = "Detenido"
-            txtTime.text = "00:00:00"
-            txtRemaining.text = "-00:00:00"
-            seekBar.progress = 0
-        }
+        findViewById<Button>(R.id.btnStop).setOnClickListener { stopPlaybackToLibrary() }
 
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { seekBy(-seekIntervalSeconds) }
 
@@ -1843,6 +1838,7 @@ class MainActivity : AppCompatActivity() {
     private fun play(uri: Uri, startPos: Long = -1L) {
         Log.e("MPM_PLAY_TRACE", "play() entry startPos=$startPos uri=$uri thread=${Thread.currentThread().name}")
         isLibraryVisible = false
+        if (!orientationLocked) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
         videoLayout.visibility = View.VISIBLE
         if (startPos < 0L) {
             Log.e("MPM_PLAY_TRACE", "before getPlaybackProgress thread=${Thread.currentThread().name}")
@@ -2305,24 +2301,36 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun cycleRotation() {
-        rotationMode = (rotationMode + 1) % 3
-        when (rotationMode) {
-            0 -> {
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
-                showOsd("Pantalla: Sensor Automático")
-            }
-            1 -> {
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                showOsd("Pantalla: Horizontal (Landscape)")
-            }
-            2 -> {
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                showOsd("Pantalla: Vertical (Portrait)")
-            }
+    private fun toggleOrientationLock() {
+        orientationLocked = !orientationLocked
+        if (orientationLocked) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+            showOsd("Orientación bloqueada")
+        } else {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
+            showOsd("Rotación automática activada")
         }
+        rotationMode = if (orientationLocked) 1 else 0
+        updateOrientationLockIcon()
         enterImmersiveMode()
         videoLayout.post { videoLayout.requestLayout() }
+    }
+
+    private fun updateOrientationLockIcon() {
+        val button = findViewById<ImageButton?>(R.id.btnOrientationLock) ?: return
+        button.setImageResource(if (orientationLocked) R.drawable.mpm_ic_rotation_locked else R.drawable.mpm_ic_rotation_auto)
+        button.contentDescription = if (orientationLocked) "Desbloquear orientación" else "Bloquear orientación"
+    }
+
+    private fun stopPlaybackToLibrary() {
+        mediaPlayer?.stop()
+        releaseCurrentAssetDescriptor()
+        welcomeScreen.visibility = View.VISIBLE
+        renderLibrary(libraryMode)
+        txtStatus.text = "Detenido"
+        txtTime.text = "00:00:00"
+        txtRemaining.text = "-00:00:00"
+        seekBar.progress = 0
     }
 
     private fun applyDisplayUnderNotch() {
