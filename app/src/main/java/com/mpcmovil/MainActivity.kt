@@ -127,7 +127,8 @@ class MainActivity : AppCompatActivity() {
     private var activeRendererName: String? = null
     private val screenshotRequestCode = 9041
     private var seekIntervalSeconds = 5
-    private lateinit var btnScreenshotFloat: Button
+    private lateinit var btnScreenshotFloat: ImageButton
+    private lateinit var volumeSeekBar: SeekBar
 
     private val fileLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -1294,6 +1295,8 @@ class MainActivity : AppCompatActivity() {
         librarySubtitle = findViewById(R.id.librarySubtitle)
         topBar = findViewById(R.id.topBar)
         findViewById<ImageButton>(R.id.btnPlayerBack).setOnClickListener {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            rotationMode = 2
             savePlaybackProgress()
             mediaPlayer?.pause()
             welcomeScreen.visibility = View.VISIBLE
@@ -1309,6 +1312,16 @@ class MainActivity : AppCompatActivity() {
         txtTime = findViewById(R.id.txtTime)
         txtRemaining = findViewById(R.id.txtRemaining)
         btnScreenshotFloat = findViewById(R.id.btnScreenshotFloat)
+        volumeSeekBar = findViewById(R.id.volumeSeekBar)
+        volumeSeekBar.max = 200
+        volumeSeekBar.progress = (mediaPlayer?.volume ?: 100).coerceIn(0, 200)
+        volumeSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) mediaPlayer?.volume = progress
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
         topBar.visibility = View.GONE
         bottomBar.visibility = View.GONE
         centerControls.visibility = View.GONE
@@ -1351,6 +1364,10 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(editable: android.text.Editable?) = Unit
         })
         btnScreenshotFloat.setOnClickListener { takeScreenshot() }
+        findViewById<ImageButton>(R.id.btnAudioTrack).setOnClickListener {
+            mediaPlayer?.let { player -> player.volume = if (player.volume == 0) 100 else 0; volumeSeekBar.progress = player.volume }
+            showOsd(if ((mediaPlayer?.volume ?: 0) == 0) "Silencio" else "Sonido activado")
+        }
         btnScreenshotFloat.visibility = if (getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", true) && isControlsVisible) View.VISIBLE else View.GONE
         findViewById<ImageButton>(R.id.btnRotateBottom).setOnClickListener { cycleRotation() }
 
@@ -1491,6 +1508,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
     private fun renderLibrary(mode: String) {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        rotationMode = 2
         isLibraryVisible = true
         handler.removeCallbacks(controlsHideRunnable)
         // Keep the paused LibVLC session alive, but remove its surface and touch target
@@ -2590,7 +2609,7 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
         val enabled = !prefs.getBoolean("floating_screenshot", true)
         prefs.edit().putBoolean("floating_screenshot", enabled).apply()
-        btnScreenshotFloat.visibility = if (enabled && isControlsVisible) View.VISIBLE else View.GONE
+        btnScreenshotFloat.visibility = if (enabled && isControlsVisible && currentUri != null) View.VISIBLE else View.GONE
         showOsd(if (enabled) "Botón flotante de captura activado" else "Botón flotante de captura desactivado")
     }
 
