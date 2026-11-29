@@ -1244,11 +1244,9 @@ class MainActivity : AppCompatActivity() {
 
         // Keep each control group inside its own third of the row. On narrow
         // portrait screens Cast stays available in the main menu, avoiding overlap.
-        val leftWidths = intArrayOf(32, 32)
         val centerWidths = intArrayOf(36, 40, 36)
-        val rightWidths = intArrayOf(32, 0, 48, 36)
+        val rightWidths = intArrayOf(32, 32, 78, 0)
         val groups = listOf(
-            R.id.playerControlsLeft to leftWidths,
             R.id.playerControlsCenter to centerWidths,
             R.id.playerControlsRight to rightWidths
         )
