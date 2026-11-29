@@ -378,7 +378,7 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this).setTitle("Imagen y pantalla").setItems(items) { _, which ->
             when (which) {
                 0 -> showAspectMenu()
-                1 -> cycleRotation()
+                1 -> toggleOrientationLock()
                 2 -> applyAspect(aspects.lastIndex)
                 3 -> {
                     displayUnderNotch = !displayUnderNotch
@@ -1065,7 +1065,7 @@ class MainActivity : AppCompatActivity() {
             "Información del medio" to { showMediaInfo() },
             "Estadísticas de reproducción" to { showStatisticsPanel() },
             "Relación de aspecto" to { showAspectMenu() },
-            "Cambiar orientación" to { cycleRotation() },
+            "Cambiar orientación" to { toggleOrientationLock() },
             "Audio y subtítulos" to { showAudioSubsPanel("Audio") },
             "Imagen y pantalla" to { showImagePanel() },
             "Herramientas de reproducción" to { showPlaybackTools() },
@@ -2317,7 +2317,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateOrientationLockIcon() {
-        val button = findViewById<ImageButton?>(R.id.btnOrientationLock) ?: return
+        val button = findViewById<ImageButton>(R.id.btnOrientationLock) ?: return
         button.setImageResource(if (orientationLocked) R.drawable.mpm_ic_rotation_locked else R.drawable.mpm_ic_rotation_auto)
         button.contentDescription = if (orientationLocked) "Desbloquear orientación" else "Bloquear orientación"
     }
