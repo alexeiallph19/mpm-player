@@ -177,6 +177,11 @@
                     android:src="@drawable/mpm_ic_stop" android:scaleType="fitCenter" android:padding="8dp"
                     android:background="@android:color/transparent" android:contentDescription="Detener"
                     android:tint="#E6E6E6" />
+                <ImageButton android:id="@+id/btnForward" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="30dp" android:layout_height="34dp" android:minWidth="0dp" android:minHeight="0dp"
+                    android:src="@drawable/mpm_ic_next" android:scaleType="fitCenter" android:padding="7dp"
+                    android:background="@android:color/transparent" android:contentDescription="Avanzar 5 segundos"
+                    android:tint="#E6E6E6" />
             </LinearLayout>
             <LinearLayout android:id="@+id/playerControlsCenter" android:layout_width="0dp"
                 android:layout_height="match_parent" android:layout_weight="1" android:gravity="center"
@@ -187,15 +192,7 @@
                     android:scaleType="fitCenter" android:padding="8dp" android:contentDescription="Pausar"
                     android:tint="#F0F0F0" />
             </LinearLayout>
-            <LinearLayout android:id="@+id/playerControlsRight" android:layout_width="wrap_content"
-                android:layout_height="match_parent" android:gravity="center_vertical|end"
-                android:orientation="horizontal">
-                <ImageButton android:id="@+id/btnForward" style="@style/Widget.AppCompat.Button.Borderless"
-                    android:layout_width="30dp" android:layout_height="34dp" android:minWidth="0dp" android:minHeight="0dp"
-                    android:src="@drawable/mpm_ic_next" android:scaleType="fitCenter" android:padding="7dp"
-                    android:background="@android:color/transparent" android:contentDescription="Avanzar 5 segundos"
-                    android:tint="#E6E6E6" />
-            </LinearLayout>
+
             <LinearLayout android:id="@+id/playerControlsRight" android:layout_width="wrap_content"
                 android:layout_height="match_parent" android:gravity="center_vertical|end"
                 android:orientation="horizontal">
