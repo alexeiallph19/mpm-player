@@ -1093,7 +1093,7 @@ class MainActivity : AppCompatActivity() {
             }
             "Ver" -> {
                 items += "Relación de aspecto" to { showAspectMenu() }
-                items += "Cambiar orientación" to { cycleRotation() }
+                items += (if (orientationLocked) "Desbloquear orientación" else "Bloquear orientación") to { toggleOrientationLock() }
                 items += (if (displayUnderNotch) "✓  Video bajo el notch" else "Video bajo el notch") to {
                     displayUnderNotch = !displayUnderNotch
                     getSharedPreferences("mpm_player", MODE_PRIVATE).edit()
@@ -1249,7 +1249,7 @@ class MainActivity : AppCompatActivity() {
         // Keep each control group inside its own third of the row. On narrow
         // portrait screens Cast stays available in the main menu, avoiding overlap.
         val centerWidths = intArrayOf(36, 40, 36)
-        val rightWidths = intArrayOf(32, 32, 78, 0)
+        val rightWidths = intArrayOf(30, 30, 70, 30, 0, 0, 0, 0)
         val groups = listOf(
             R.id.playerControlsCenter to centerWidths,
             R.id.playerControlsRight to rightWidths
@@ -1503,6 +1503,8 @@ class MainActivity : AppCompatActivity() {
     private fun renderLibrary(mode: String) {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         rotationMode = 2
+        orientationLocked = false
+        updateOrientationLockIcon()
         isLibraryVisible = true
         handler.removeCallbacks(controlsHideRunnable)
         // Keep the paused LibVLC session alive, but remove its surface and touch target
