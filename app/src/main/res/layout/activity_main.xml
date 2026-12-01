@@ -102,8 +102,8 @@
     <LinearLayout android:id="@+id/topBar" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_gravity="top" android:orientation="vertical" android:background="#202020"
         android:elevation="4dp">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="30dp"
-            android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="5dp"
+        <LinearLayout android:layout_width="match_parent" android:layout_height="38dp"
+            android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="8dp"
             android:paddingEnd="8dp" android:background="#242424">
             <ImageButton android:id="@+id/btnPlayerBack" style="@style/Widget.AppCompat.Button.Borderless"
                 android:layout_width="28dp" android:layout_height="28dp" android:minWidth="0dp" android:minHeight="0dp"
@@ -112,16 +112,16 @@
             <TextView android:id="@+id/txtStatus" android:layout_width="0dp" android:layout_height="wrap_content"
                 android:layout_weight="1" android:gravity="start|center_vertical" android:maxLines="1"
                 android:ellipsize="middle" android:text="MPM Player" android:textColor="#F0F0F0"
-                android:textSize="11sp" android:fontFamily="sans-serif" android:paddingStart="6dp" />
+                android:textSize="14sp" android:fontFamily="sans-serif" android:paddingStart="8dp" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="MPM-QT" android:textColor="#BDBDBD" android:textSize="10sp" android:paddingEnd="4dp" />
+                android:text="MPM-QT" android:textColor="#BDBDBD" android:textSize="13sp" android:paddingEnd="4dp" />
         </LinearLayout>
-        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="48dp"
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="40dp"
             android:fillViewport="false" android:scrollbars="none" android:background="#202020">
             <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent"
                 android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="2dp">
-                <Button android:id="@+id/btnMenuArchivo" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp" android:minHeight="0dp" android:includeFontPadding="false" android:gravity="center" android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="0dp" android:paddingBottom="0dp" android:background="@android:color/transparent" android:text="Archivo" android:textAllCaps="false" android:textSize="11sp" android:textColor="#EAEAEA" />
-                <Button android:id="@+id/btnMenuVer" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp" android:minHeight="0dp" android:includeFontPadding="false" android:gravity="center" android:paddingStart="9dp" android:paddingEnd="9dp" android:paddingTop="0dp" android:paddingBottom="0dp" android:background="@android:color/transparent" android:text="Ver" android:textAllCaps="false" android:textSize="12sp" android:textColor="#EAEAEA" />
+                <Button android:id="@+id/btnMenuArchivo" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp" android:minHeight="0dp" android:includeFontPadding="false" android:gravity="center" android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="0dp" android:paddingBottom="0dp" android:background="@android:color/transparent" android:text="Archivo" android:textAllCaps="false" android:textSize="14sp" android:textColor="#EAEAEA" />
+                <Button android:id="@+id/btnMenuVer" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp" android:minHeight="0dp" android:includeFontPadding="false" android:gravity="center" android:paddingStart="9dp" android:paddingEnd="9dp" android:paddingTop="0dp" android:paddingBottom="0dp" android:background="@android:color/transparent" android:text="Ver" android:textAllCaps="false" android:textSize="14sp" android:textColor="#EAEAEA" />
                 <Button android:id="@+id/btnMenuReproducir" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp" android:minHeight="0dp" android:includeFontPadding="false" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="0dp" android:paddingBottom="0dp" android:background="@android:color/transparent" android:text="Reproducir" android:textAllCaps="false" android:textSize="12sp" android:textColor="#EAEAEA" />
                 <Button android:id="@+id/btnMenuNavegar" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp" android:minHeight="0dp" android:includeFontPadding="false" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="0dp" android:paddingBottom="0dp" android:background="@android:color/transparent" android:text="Navegar" android:textAllCaps="false" android:textSize="12sp" android:textColor="#EAEAEA" />
                 <Button android:id="@+id/btnMenuFavoritos" style="@style/Widget.AppCompat.Button.Borderless" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp" android:minHeight="0dp" android:includeFontPadding="false" android:gravity="center" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="0dp" android:paddingBottom="0dp" android:background="@android:color/transparent" android:text="Favoritos" android:textAllCaps="false" android:textSize="12sp" android:textColor="#EAEAEA" />
@@ -147,22 +147,22 @@
     <LinearLayout android:id="@+id/bottomBar" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_gravity="bottom" android:orientation="vertical" android:background="#242424"
         android:elevation="4dp">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="22dp"
+        <LinearLayout android:layout_width="match_parent" android:layout_height="30dp"
             android:gravity="center_vertical" android:orientation="horizontal"
             android:paddingStart="9dp" android:paddingEnd="9dp" android:background="#303030">
             <TextView android:id="@+id/txtTime" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="00:00:00" android:textColor="#F0F0F0" android:textSize="11sp" android:fontFamily="monospace" />
+                android:text="00:00:00" android:textColor="#F0F0F0" android:textSize="13sp" android:fontFamily="monospace" />
             <TextView android:id="@+id/txtRemaining" android:layout_width="0dp" android:layout_height="wrap_content"
                 android:layout_weight="1" android:gravity="end" android:text="-00:00:00"
                 android:textColor="#C4C4C4" android:textSize="11sp" android:fontFamily="monospace" />
         </LinearLayout>
         <com.mpcmovil.VlcAccessibleSeekBar android:id="@+id/seekBar"
-            android:layout_width="match_parent" android:layout_height="18dp" android:max="1000"
+            android:layout_width="match_parent" android:layout_height="22dp" android:max="1000"
             android:minHeight="4dp" android:maxHeight="4dp" android:paddingStart="7dp" android:paddingEnd="7dp"
             android:progressDrawable="@drawable/mpm_seekbar_track" android:thumb="@drawable/mpm_seekbar_thumb"
             android:thumbOffset="9dp" android:splitTrack="false" android:contentDescription="Barra de progreso del video" />
         <LinearLayout android:id="@+id/playerControlsRow" android:layout_width="match_parent"
-            android:layout_height="46dp" android:orientation="horizontal" android:gravity="center_vertical"
+            android:layout_height="50dp" android:orientation="horizontal" android:gravity="center_vertical"
             android:paddingStart="5dp" android:paddingEnd="5dp" android:background="#292929">
             <LinearLayout android:id="@+id/playerControlsLeft" android:layout_width="wrap_content"
                 android:layout_height="match_parent" android:gravity="center_vertical|start"
@@ -210,7 +210,7 @@
                     android:progressTint="#D8D8D8" android:progressBackgroundTint="#666666"
                     android:thumbTint="#E8E8E8" android:contentDescription="Volumen" />
                 <ImageButton android:id="@+id/btnOrientationLock" style="@style/Widget.AppCompat.Button.Borderless"
-                    android:layout_width="30dp" android:layout_height="34dp" android:layout_marginStart="3dp"
+                    android:layout_width="1dp" android:layout_height="1dp" android:visibility="gone" android:layout_marginStart="0dp"
                     android:background="@android:color/transparent" android:src="@drawable/mpm_ic_rotation_auto"
                     android:scaleType="fitCenter" android:padding="7dp" android:contentDescription="Bloquear orientación"
                     android:tint="#E8E8E8" />
@@ -224,7 +224,7 @@
                     android:visibility="gone" android:text="⋮" />
             </LinearLayout>
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="18dp"
+        <LinearLayout android:layout_width="match_parent" android:layout_height="22dp"
             android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="8dp"
             android:paddingEnd="8dp" android:background="#181818">
             <TextView android:id="@+id/txtDecoderInfo" android:layout_width="0dp" android:layout_height="match_parent"
