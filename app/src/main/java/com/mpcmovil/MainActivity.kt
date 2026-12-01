@@ -1239,17 +1239,17 @@ class MainActivity : AppCompatActivity() {
             dp(if (landscape) 14 else 10), dp(if (landscape) 2 else 3)
         )
         bottom.getChildAt(0)?.let { row ->
-            row.layoutParams = row.layoutParams.apply { height = dp(if (landscape) 18 else 20) }
+            row.layoutParams = row.layoutParams.apply { height = dp(if (landscape) 26 else 22) }
         }
-        seekBar.layoutParams = seekBar.layoutParams.apply { height = dp(if (landscape) 14 else 18) }
+        seekBar.layoutParams = seekBar.layoutParams.apply { height = dp(if (landscape) 20 else 18) }
         bottom.findViewById<View>(R.id.playerControlsRow)?.let { row ->
-            row.layoutParams = row.layoutParams.apply { height = dp(if (landscape) 38 else 42) }
+            row.layoutParams = row.layoutParams.apply { height = dp(if (landscape) 48 else 44) }
         }
 
         // Keep each control group inside its own third of the row. On narrow
         // portrait screens Cast stays available in the main menu, avoiding overlap.
-        val centerWidths = intArrayOf(36, 40, 36)
-        val rightWidths = intArrayOf(30, 30, 70, 30, 0, 0, 0, 0)
+        val centerWidths = intArrayOf(42)
+        val rightWidths = intArrayOf(32, 32, 84, 0, 0, 0, 0, 0)
         val groups = listOf(
             R.id.playerControlsCenter to centerWidths,
             R.id.playerControlsRight to rightWidths
@@ -1261,7 +1261,7 @@ class MainActivity : AppCompatActivity() {
                         child.visibility = if (width == 0) View.GONE else View.VISIBLE
                         child.layoutParams = child.layoutParams.apply {
                             this.width = dp(width)
-                            this.height = dp(if (landscape) 36 else 38)
+                            this.height = dp(if (landscape) 46 else 40)
                         }
                     }
                 }
