@@ -594,7 +594,7 @@ class MainActivity : AppCompatActivity() {
             showOsd(if (displayUnderNotch) "Vídeo bajo el notch activado" else "Vídeo bajo el notch desactivado")
         }
         val floatingScreenshot = getSharedPreferences("mpm_player", MODE_PRIVATE)
-            .getBoolean("floating_screenshot", true)
+            .getBoolean("floating_screenshot", false)
         action("Botón flotante de captura", if (floatingScreenshot) "Visible durante la reproducción" else "Oculto") {
             toggleFloatingScreenshot()
         }
@@ -1056,7 +1056,7 @@ class MainActivity : AppCompatActivity() {
                 } else Toast.makeText(this, "Inicia un vídeo para usar la ventana flotante", Toast.LENGTH_SHORT).show()
             },
             "Tomar captura de pantalla" to { takeScreenshot() },
-            ("Botón flotante de captura: " + if (getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", true)) "Activado" else "Desactivado") to { toggleFloatingScreenshot() },
+            ("Botón flotante de captura: " + if (getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", false)) "Activado" else "Desactivado") to { toggleFloatingScreenshot() },
             ("Intervalo de doble toque (" + seekIntervalSeconds + " s)") to { showSeekIntervalDialog() },
             "Lista de reproducción" to { showPlaylist() },
             "Archivos recientes" to { showRecentFiles() },
@@ -1223,7 +1223,7 @@ class MainActivity : AppCompatActivity() {
         val narrowPortrait = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE &&
             resources.displayMetrics.widthPixels / resources.displayMetrics.density < 390f
         btnScreenshotFloat.visibility = if (shouldShow && !narrowPortrait && currentUri != null &&
-            getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", true)) View.VISIBLE else View.GONE
+            getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", false)) View.VISIBLE else View.GONE
         handler.removeCallbacks(controlsHideRunnable)
         if (shouldShow && mediaPlayer?.isPlaying == true) handler.postDelayed(controlsHideRunnable, 3500L)
     }
@@ -1271,10 +1271,10 @@ class MainActivity : AppCompatActivity() {
         // portrait layouts so it cannot cover the video or transport controls.
         btnScreenshotFloat.visibility = if (
             !compactPortrait && isControlsVisible && currentUri != null &&
-            getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", true)
+            getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", false)
         ) View.VISIBLE else View.GONE
 
-        topBar.layoutParams = topBar.layoutParams.apply { height = dp(if (landscape) 78 else 82) }
+        topBar.layoutParams = topBar.layoutParams.apply { height = dp(78) }
     }
 
     private fun togglePlayback() {
@@ -1370,7 +1370,7 @@ class MainActivity : AppCompatActivity() {
         })
         btnScreenshotFloat.setOnClickListener { takeScreenshot() }
         findViewById<ImageButton>(R.id.btnAudioTrack).setOnClickListener { showAudioSubsPanel("Audio") }
-        btnScreenshotFloat.visibility = if (getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", true) && isControlsVisible) View.VISIBLE else View.GONE
+        btnScreenshotFloat.visibility = if (getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", false) && isControlsVisible) View.VISIBLE else View.GONE
         findViewById<ImageButton>(R.id.btnRotateBottom).setOnClickListener { toggleOrientationLock() }
 
         btnPlay.setOnClickListener { togglePlayback() }
@@ -2615,7 +2615,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggleFloatingScreenshot() {
         val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
-        val enabled = !prefs.getBoolean("floating_screenshot", true)
+        val enabled = !prefs.getBoolean("floating_screenshot", false)
         prefs.edit().putBoolean("floating_screenshot", enabled).apply()
         btnScreenshotFloat.visibility = if (enabled && isControlsVisible && currentUri != null) View.VISIBLE else View.GONE
         showOsd(if (enabled) "Botón flotante de captura activado" else "Botón flotante de captura desactivado")
