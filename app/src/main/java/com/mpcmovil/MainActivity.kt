@@ -1239,11 +1239,11 @@ class MainActivity : AppCompatActivity() {
             dp(if (landscape) 14 else 10), dp(if (landscape) 2 else 3)
         )
         bottom.getChildAt(0)?.let { row ->
-            row.layoutParams = row.layoutParams.apply { height = dp(if (landscape) 26 else 22) }
+            row.layoutParams = row.layoutParams.apply { height = dp(if (landscape) 22 else 22) }
         }
-        seekBar.layoutParams = seekBar.layoutParams.apply { height = dp(if (landscape) 20 else 18) }
+        seekBar.layoutParams = seekBar.layoutParams.apply { height = dp(if (landscape) 14 else 18) }
         bottom.findViewById<View>(R.id.playerControlsRow)?.let { row ->
-            row.layoutParams = row.layoutParams.apply { height = dp(if (landscape) 48 else 44) }
+            row.layoutParams = row.layoutParams.apply { height = dp(if (landscape) 40 else 44) }
         }
 
         // Keep each control group inside its own third of the row. On narrow
