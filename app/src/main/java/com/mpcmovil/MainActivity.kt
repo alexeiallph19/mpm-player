@@ -1739,6 +1739,8 @@ class MainActivity : AppCompatActivity() {
                     btnPlay.setImageResource(R.drawable.mpm_ic_pause)
                     btnPlay.contentDescription = "Pausar"
                     btnCenterPlay.setImageResource(R.drawable.mpm_ic_play)
+                    // Hide Android system bars during playback for an edge-to-edge desktop-style player.
+                    enterImmersiveMode()
                     setControlsVisible(true)
                 }
                 MediaPlayer.Event.Paused -> {
