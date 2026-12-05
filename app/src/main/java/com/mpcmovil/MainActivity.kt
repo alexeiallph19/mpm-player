@@ -567,7 +567,7 @@ class MainActivity : AppCompatActivity() {
         }
         fun formatValue(v: Float) = String.format(Locale.US, "%.2f", v)
         labels.forEachIndexed { index, label ->
-            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
             line.addView(TextView(this).apply {
                 text = label; setTextColor(0xFFEAEAEA.toInt()); textSize = 14f
             }, LinearLayout.LayoutParams(0, dp(36), 1f))
