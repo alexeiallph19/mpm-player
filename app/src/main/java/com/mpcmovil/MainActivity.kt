@@ -168,7 +168,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         rotationMode = 0
         orientationLocked = false
         displayUnderNotch = getSharedPreferences("mpm_player", MODE_PRIVATE)
@@ -1933,7 +1933,7 @@ class MainActivity : AppCompatActivity() {
     private fun play(uri: Uri, startPos: Long = -1L) {
         Log.e("MPM_PLAY_TRACE", "play() entry startPos=$startPos uri=$uri thread=${Thread.currentThread().name}")
         isLibraryVisible = false
-        if (!orientationLocked) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        if (!orientationLocked) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         videoLayout.visibility = View.VISIBLE
         if (startPos < 0L) {
             Log.e("MPM_PLAY_TRACE", "before getPlaybackProgress thread=${Thread.currentThread().name}")
@@ -2402,7 +2402,7 @@ class MainActivity : AppCompatActivity() {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
             showOsd("Orientación bloqueada")
         } else {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
             showOsd("Rotación automática activada")
         }
         rotationMode = if (orientationLocked) 1 else 0
@@ -2541,6 +2541,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Reassert the full sensor policy when returning from a picker or system UI.
+        // FULL_SENSOR permits all four rotations even when the device rotation toggle is off.
+        if (!isLibraryVisible && !orientationLocked) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        }
         window.decorView.post {
             if (immersiveMode) enterImmersiveMode() else showSystemBars()
         }
