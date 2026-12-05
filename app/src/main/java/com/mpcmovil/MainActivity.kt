@@ -552,27 +552,60 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showVideoColorDialog() {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
-        val names = arrayOf("Brillo", "Contraste", "Saturación", "Gamma")
-        val methods = arrayOf("setBrightness", "setContrast", "setSaturation", "setGamma")
-        names.forEachIndexed { index, name ->
-            root.addView(TextView(this).apply { text = name; setTextColor(0xFFEAEAEA.toInt()); textSize = 13f })
-            val bar = SeekBar(this).apply {
-                max = 200; progress = 100
+        val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
+        val keys = arrayOf("video_brightness", "video_contrast", "video_saturation", "video_gamma")
+        val labels = arrayOf("Brillo", "Contraste", "Saturación", "Gamma")
+        val defaults = floatArrayOf(1f, 1f, 1f, 1f)
+        val minimums = floatArrayOf(0f, 0f, 0f, 0.1f)
+        val maximums = floatArrayOf(2f, 2f, 3f, 3f)
+        val values = FloatArray(4) { i -> prefs.getFloat(keys[i], defaults[i]) }
+        val bars = arrayOfNulls<SeekBar>(4)
+        val valueLabels = arrayOfNulls<TextView>(4)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(4))
+        }
+        fun formatValue(v: Float) = String.format(Locale.US, "%.2f", v)
+        labels.forEachIndexed { index, label ->
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            line.addView(TextView(this).apply {
+                text = label; setTextColor(0xFFEAEAEA.toInt()); textSize = 14f
+            }, LinearLayout.LayoutParams(0, dp(36), 1f))
+            valueLabels[index] = TextView(this).apply {
+                text = formatValue(values[index]); setTextColor(0xFFBDBDBD.toInt()); textSize = 13f
+            }
+            line.addView(valueLabels[index])
+            root.addView(line)
+            bars[index] = SeekBar(this).apply {
+                max = 200
+                progress = (((values[index] - minimums[index]) / (maximums[index] - minimums[index])) * max).toInt().coerceIn(0, max)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                        if (fromUser && !invokePlayerFloatSetter(methods[index], progress / 100f))
-                            Toast.makeText(this@MainActivity, "Este ajuste no está disponible en el motor actual", Toast.LENGTH_SHORT).show()
+                        values[index] = minimums[index] + (maximums[index] - minimums[index]) * progress / 200f
+                        valueLabels[index]?.text = formatValue(values[index])
                     }
                     override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
                     override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
                 })
             }
-            root.addView(bar, LinearLayout.LayoutParams(-1, dp(42)))
+            root.addView(bars[index], LinearLayout.LayoutParams(-1, dp(46)))
         }
-        MaterialAlertDialogBuilder(this).setTitle("Ajustes de color").setView(root)
-            .setNeutralButton("Restablecer") { _, _ -> methods.forEach { invokePlayerFloatSetter(it, 1f) } }
-            .setPositiveButton("Cerrar", null).show()
+        MaterialAlertDialogBuilder(this).setTitle("Ajustes de color")
+            .setMessage("Los cambios se aplican al volver a abrir el vídeo desde la posición actual.")
+            .setView(root)
+            .setNeutralButton("Restablecer") { _, _ ->
+                prefs.edit().putFloat(keys[0], 1f).putFloat(keys[1], 1f)
+                    .putFloat(keys[2], 1f).putFloat(keys[3], 1f).apply()
+                currentUri?.let { uri -> val position = mediaPlayer?.time ?: 0L; play(uri, position) }
+            }
+            .setPositiveButton("Aplicar") { _, _ ->
+                prefs.edit().apply { values.forEachIndexed { i, value -> putFloat(keys[i], value) } }.apply()
+                currentUri?.let { uri ->
+                    val position = mediaPlayer?.time ?: 0L
+                    play(uri, position)
+                } ?: Toast.makeText(this, "Ajustes guardados para el próximo vídeo", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancelar", null).show()
     }
 
     private fun showSubtitleAppearanceDialog() {
@@ -1442,27 +1475,28 @@ class MainActivity : AppCompatActivity() {
         }
         seekBar.layoutParams = seekBar.layoutParams.apply { height = dp(if (landscape) 14 else 18) }
         bottom.findViewById<View>(R.id.playerControlsRow)?.let { row ->
-            row.layoutParams = row.layoutParams.apply { height = dp(if (landscape) 40 else 44) }
+            row.layoutParams = row.layoutParams.apply { height = dp(if (landscape) 52 else 46) }
         }
 
         // Keep each control group inside its own third of the row. On narrow
         // portrait screens Cast stays available in the main menu, avoiding overlap.
         // The compact MPC-HC toolbar is sized to fit common phone widths in landscape.
         // On very narrow portrait layouts, secondary actions remain available from the menus.
-        val wideToolbar = densityWidth >= 360f
+        val wideToolbar = landscape && densityWidth >= 600f
         val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
         val showFileNavigation = prefs.getBoolean("toolbar_file_navigation", true)
-        val leftWidths = if (wideToolbar && showFileNavigation) intArrayOf(22, 24, 24, 24, 22) else intArrayOf(0, 26, 26, 26, 0)
-        val centerWidths = intArrayOf(32)
+        val leftWidths = if (wideToolbar && showFileNavigation) intArrayOf(38, 42, 38, 38, 38)
+            else intArrayOf(0, 36, 36, 36, 0)
+        val centerWidths = intArrayOf(if (landscape) 48 else 42)
         val rightWidths = if (wideToolbar)
-            intArrayOf(20, 20, 40, 20, 30,
-                if (prefs.getBoolean("toolbar_playlist", true)) 20 else 0,
-                if (prefs.getBoolean("toolbar_shuffle", true)) 20 else 0,
-                if (prefs.getBoolean("toolbar_repeat", true)) 20 else 0,
-                if (prefs.getBoolean("toolbar_info", true)) 20 else 0,
-                if (prefs.getBoolean("toolbar_fullscreen", true)) 20 else 0,
+            intArrayOf(38, 38, 72, 38, 48,
+                if (prefs.getBoolean("toolbar_playlist", true)) 34 else 0,
+                if (prefs.getBoolean("toolbar_shuffle", true)) 34 else 0,
+                if (prefs.getBoolean("toolbar_repeat", true)) 34 else 0,
+                if (prefs.getBoolean("toolbar_info", true)) 34 else 0,
+                if (prefs.getBoolean("toolbar_fullscreen", true)) 34 else 0,
                 0, 0, 0)
-        else intArrayOf(24, 24, 48, 24, 34, 0, 0, 0, 0, 0, 0, 0, 0)
+        else intArrayOf(34, 34, 58, 34, 40, 0, 0, 0, 0, 0, 0, 0, 0)
         val groups = listOf(
             R.id.playerControlsLeft to leftWidths,
             R.id.playerControlsCenter to centerWidths,
@@ -1475,8 +1509,9 @@ class MainActivity : AppCompatActivity() {
                         child.visibility = if (width == 0) View.GONE else View.VISIBLE
                         child.layoutParams = child.layoutParams.apply {
                             this.width = dp(width)
-                            this.height = dp(if (landscape) 46 else 40)
+                            this.height = dp(if (landscape) 50 else 44)
                         }
+                        if (child is ImageButton) child.setPadding(dp(if (landscape) 4 else 5), dp(4), dp(if (landscape) 4 else 5), dp(4))
                     }
                 }
             }
@@ -2179,6 +2214,18 @@ class MainActivity : AppCompatActivity() {
                 }
                 media = preparedMedia
                 preparedMedia.addOption(":file-caching=2000")
+                val colorPrefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
+                val brightness = colorPrefs.getFloat("video_brightness", 1f)
+                val contrast = colorPrefs.getFloat("video_contrast", 1f)
+                val saturation = colorPrefs.getFloat("video_saturation", 1f)
+                val gamma = colorPrefs.getFloat("video_gamma", 1f)
+                if (brightness != 1f || contrast != 1f || saturation != 1f || gamma != 1f) {
+                    preparedMedia.addOption(":video-filter=adjust")
+                    preparedMedia.addOption(":brightness=$brightness")
+                    preparedMedia.addOption(":contrast=$contrast")
+                    preparedMedia.addOption(":saturation=$saturation")
+                    preparedMedia.addOption(":gamma=$gamma")
+                }
                 val inputMode = if (uri.scheme == "content") "AssetFileDescriptor" else "URI directa"
                 val descriptorInfo = afd?.let { descriptor ->
                     val statSize = runCatching { descriptor.parcelFileDescriptor.statSize }.getOrDefault(-1L)
