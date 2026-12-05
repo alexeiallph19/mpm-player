@@ -1435,6 +1435,12 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnMenuNavegar).setOnClickListener { showTopMenu(it, "Navegar") }
         findViewById<Button>(R.id.btnMenuFavoritos).setOnClickListener { showTopMenu(it, "Favoritos") }
         findViewById<Button>(R.id.btnMenuAyuda).setOnClickListener { showTopMenu(it, "Ayuda") }
+        findViewById<Button>(R.id.btnLibraryMenuArchivo).setOnClickListener { showTopMenu(it, "Archivo") }
+        findViewById<Button>(R.id.btnLibraryMenuVer).setOnClickListener { showTopMenu(it, "Ver") }
+        findViewById<Button>(R.id.btnLibraryMenuReproducir).setOnClickListener { showTopMenu(it, "Reproducir") }
+        findViewById<Button>(R.id.btnLibraryMenuNavegar).setOnClickListener { showTopMenu(it, "Navegar") }
+        findViewById<Button>(R.id.btnLibraryMenuFavoritos).setOnClickListener { showTopMenu(it, "Favoritos") }
+        findViewById<Button>(R.id.btnLibraryMenuAyuda).setOnClickListener { showTopMenu(it, "Ayuda") }
 
         findViewById<Button>(R.id.btnLibraryOpen).setOnClickListener { pickFile() }
         findViewById<Button>(R.id.btnLibraryNetwork).setOnClickListener { showNetworkStreamDialog() }
