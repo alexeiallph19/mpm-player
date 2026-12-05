@@ -25,13 +25,36 @@
                 android:text="⚙" android:textColor="#E5E5E5" android:textSize="18sp"
                 android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Ajustes" />
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="38dp"
-            android:gravity="center_vertical" android:orientation="horizontal" android:background="#252525"
-            android:paddingStart="7dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="Archivo     Ver     Reproducción     Navegar     Ayuda"
-                android:textColor="#D8D8D8" android:textSize="12sp" />
-        </LinearLayout>
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="38dp"
+            android:scrollbars="none" android:fillViewport="false" android:background="#252525">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent"
+                android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="5dp">
+                <Button android:id="@+id/btnLibraryMenuArchivo" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp"
+                    android:text="Archivo" android:textAllCaps="false" android:textColor="#E8E8E8" android:textSize="12sp"
+                    android:background="@android:color/transparent" android:paddingStart="8dp" android:paddingEnd="8dp" />
+                <Button android:id="@+id/btnLibraryMenuVer" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp"
+                    android:text="Ver" android:textAllCaps="false" android:textColor="#E8E8E8" android:textSize="12sp"
+                    android:background="@android:color/transparent" android:paddingStart="8dp" android:paddingEnd="8dp" />
+                <Button android:id="@+id/btnLibraryMenuReproducir" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp"
+                    android:text="Reproducir" android:textAllCaps="false" android:textColor="#E8E8E8" android:textSize="12sp"
+                    android:background="@android:color/transparent" android:paddingStart="8dp" android:paddingEnd="8dp" />
+                <Button android:id="@+id/btnLibraryMenuNavegar" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp"
+                    android:text="Navegar" android:textAllCaps="false" android:textColor="#E8E8E8" android:textSize="12sp"
+                    android:background="@android:color/transparent" android:paddingStart="8dp" android:paddingEnd="8dp" />
+                <Button android:id="@+id/btnLibraryMenuFavoritos" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp"
+                    android:text="Favoritos" android:textAllCaps="false" android:textColor="#E8E8E8" android:textSize="12sp"
+                    android:background="@android:color/transparent" android:paddingStart="8dp" android:paddingEnd="8dp" />
+                <Button android:id="@+id/btnLibraryMenuAyuda" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="0dp"
+                    android:text="Ayuda" android:textAllCaps="false" android:textColor="#E8E8E8" android:textSize="12sp"
+                    android:background="@android:color/transparent" android:paddingStart="8dp" android:paddingEnd="8dp" />
+            </LinearLayout>
+        </HorizontalScrollView>
         <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
             android:gravity="center_vertical" android:orientation="horizontal"
             android:paddingStart="12dp" android:paddingEnd="12dp" android:background="#1B1B1B">
