@@ -495,127 +495,212 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPlayerSettings() {
+        // MPC-HC style options tree, adapted to a touch-friendly Android split view.
         val dialog = android.app.Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(16))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFF242424.toInt()); cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), 0xFF555555.toInt())
-            }
+            setBackgroundColor(0xFF202020.toInt())
+            setPadding(dp(10), dp(8), dp(10), dp(10))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
         }
         header.addView(TextView(this).apply {
-            text = "Ajustes"
-            textSize = 22f; setTextColor(0xFFFFFFFF.toInt())
+            text = "Opciones"
+            textSize = 20f
+            setTextColor(0xFFFFFFFF.toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
-        }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        }, LinearLayout.LayoutParams(0, dp(46), 1f))
         header.addView(TextView(this).apply {
             text = "✕"; textSize = 20f; gravity = android.view.Gravity.CENTER
-            setTextColor(0xFFDDDDDD.toInt())
+            setTextColor(0xFFE0E0E0.toInt())
             setOnClickListener { dialog.dismiss() }
-        }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
         root.addView(header)
-        root.addView(TextView(this).apply {
-            text = "MPM PLAYER  ·  CONFIGURACIÓN"
-            textSize = 10f; letterSpacing = 0.12f
-            setTextColor(0xFFBFC6CD.toInt())
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(dp(4), dp(4), 0, dp(14))
-        })
-        val scroll = ScrollView(this)
-        val items = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(items)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        fun section(label: String) {
-            items.addView(TextView(this).apply {
-                text = label.uppercase(Locale.getDefault())
-                textSize = 10f; letterSpacing = 0.1f
-                setTextColor(0xFFBFC6CD.toInt())
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setPadding(dp(4), dp(12), 0, dp(8))
-            }, LinearLayout.LayoutParams(-1, dp(34)))
+        val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val navScroll = ScrollView(this)
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), dp(6), dp(4))
         }
-        fun action(label: String, detail: String, callback: () -> Unit) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(8), dp(12), dp(8))
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(0xFF303030.toInt()); cornerRadius = dp(13).toFloat()
-                    setStroke(dp(1), 0xFF3A3A3A.toInt())
+        val contentScroll = ScrollView(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(4), dp(12))
+        }
+        navScroll.addView(nav)
+        contentScroll.addView(content)
+        body.addView(navScroll, LinearLayout.LayoutParams(dp(132), -1))
+        body.addView(contentScroll, LinearLayout.LayoutParams(0, -1, 1f))
+        root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        data class OptionNode(val title: String, val depth: Int, val detail: String, val actions: List<Pair<String, () -> Unit>>)
+        val nodes = listOf(
+            OptionNode("Reproductor", 0, "Opciones principales del reproductor.", emptyList()),
+            OptionNode("General", 1, "Historial, reanudación y comportamiento general.", listOf(
+                "Archivos recientes" to { showRecentFiles() },
+                "Favoritos" to { showFavorites() },
+                "Lista de reproducción" to { showPlaylist() }
+            )),
+            OptionNode("Barra de herramientas", 1, "Visibilidad de los controles durante la reproducción.", listOf(
+                "Mostrar / ocultar controles" to { setControlsVisible(!isControlsVisible) }
+            )),
+            OptionNode("Interfaz de usuario", 1, "Pantalla completa, notch y controles flotantes.", listOf(
+                "Pantalla completa" to { enterImmersiveMode() },
+                (if (displayUnderNotch) "Desactivar vídeo bajo el notch" else "Activar vídeo bajo el notch") to {
+                    displayUnderNotch = !displayUnderNotch
+                    getSharedPreferences("mpm_player", MODE_PRIVATE).edit().putBoolean("display_under_notch", displayUnderNotch).apply()
+                    applyDisplayUnderNotch()
+                },
+                (if (getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", false)) "Ocultar botón de captura flotante" else "Mostrar botón de captura flotante") to { toggleFloatingScreenshot() }
+            )),
+            OptionNode("Formatos", 1, "Los formatos compatibles dependen de los demultiplexores y decodificadores incluidos en LibVLC y del dispositivo.", listOf(
+                "Información del medio" to { showMediaInfo() }
+            )),
+            OptionNode("Teclas", 1, "Atajos táctiles disponibles: doble toque para saltar, pulsación larga y gestos de volumen/brillo.", listOf(
+                "Configurar intervalo de doble toque" to { showSeekIntervalDialog() },
+                "Estadísticas de reproducción" to { showStatisticsPanel() }
+            )),
+            OptionNode("Ratón y gestos", 1, "Los gestos de pantalla táctil sustituyen las acciones de ratón de MPC-HC.", listOf(
+                "Ver intervalo de salto" to { showSeekIntervalDialog() }
+            )),
+            OptionNode("Reproducción", 0, "Controles, salida de vídeo y comportamiento de reproducción.", emptyList()),
+            OptionNode("General", 1, "Velocidad, búsqueda, repetición y temporizador.", listOf(
+                "Herramientas de reproducción" to { showPlaybackTools() },
+                "Cambiar velocidad" to { showSpeedMenu() },
+                "Ir a un tiempo" to { showJumpToTime() },
+                "Temporizador de apagado" to { showSleepTimer() }
+            )),
+            OptionNode("Salida", 1, "Aceleración por hardware o decodificación por software.", listOf(
+                "Alternar HW / SW" to { btnHwSw.performClick() },
+                "Estadísticas de reproducción" to { showStatisticsPanel() }
+            )),
+            OptionNode("Pantalla completa", 1, "Orientación, relación de aspecto y visualización inmersiva.", listOf(
+                "Relación de aspecto" to { showAspectMenu() },
+                "Bloquear / desbloquear orientación" to { toggleOrientationLock() },
+                "Pantalla completa" to { enterImmersiveMode() }
+            )),
+            OptionNode("Captura", 1, "Capturar el fotograma actual del vídeo.", listOf(
+                "Tomar captura" to { takeScreenshot() }
+            )),
+            OptionNode("Filtros internos", 0, "Componentes integrados del motor LibVLC. No utiliza la arquitectura DirectShow de Windows.", emptyList()),
+            OptionNode("General", 1, "Información de los componentes multimedia integrados.", listOf(
+                "Información del medio" to { showMediaInfo() },
+                "Estadísticas" to { showStatisticsPanel() }
+            )),
+            OptionNode("Conmutador de audio", 1, "Seleccionar una pista de audio disponible en el archivo.", listOf(
+                "Seleccionar pista de audio" to { showAudioSubsPanel("Audio") }
+            )),
+            OptionNode("Filtros externos", 0, "Los filtros DirectShow externos de Windows no son compatibles con Android. La aplicación utiliza los módulos incluidos en LibVLC.", emptyList()),
+            OptionNode("Subtítulos", 0, "Pistas internas y archivos externos de subtítulos.", emptyList()),
+            OptionNode("General", 1, "Seleccionar subtítulos y ajustar su sincronización.", listOf(
+                "Pistas de subtítulos" to { showAudioSubsPanel("Subs") },
+                "Abrir archivo de subtítulos" to { pickExternalSubtitle() },
+                "Sincronización de subtítulos" to { showSubtitleDelayDialog() }
+            )),
+            OptionNode("Estilo predeterminado", 1, "La apariencia depende del renderizador de subtítulos de LibVLC.", listOf(
+                "Opciones de subtítulos" to { showAudioSubsPanel("Subs") }
+            )),
+            OptionNode("Varias", 1, "Herramientas relacionadas con subtítulos.", listOf(
+                "Sincronización" to { showSubtitleDelayDialog() }
+            )),
+            OptionNode("Ajustes", 0, "Ajustes de imagen y pantalla.", listOf(
+                "Imagen y pantalla" to { showImagePanel() }
+            )),
+            OptionNode("Varios", 0, "Funciones adicionales de red y reproducción.", listOf(
+                "Abrir transmisión de red" to { showNetworkStreamDialog() },
+                "Emitir a dispositivo" to { showCastDialog() },
+                "Ventana flotante (PiP)" to {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mediaPlayer?.isPlaying == true) {
+                        enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build())
+                    } else Toast.makeText(this, "Inicia un vídeo para usar la ventana flotante", Toast.LENGTH_SHORT).show()
                 }
-                isClickable = true; isFocusable = true
-                setOnClickListener { dialog.dismiss(); callback() }
-            }
-            val labels = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-            }
-            labels.addView(TextView(this).apply {
-                text = label; textSize = 14f; setTextColor(0xFFF5F7FA.toInt())
+            )),
+            OptionNode("Avanzadas", 0, "Diagnóstico y datos técnicos del motor multimedia.", listOf(
+                "Estadísticas de reproducción" to { showStatisticsPanel() },
+                "Información del medio" to { showMediaInfo() }
+            ))
+        )
+
+        fun renderNode(node: OptionNode) {
+            content.removeAllViews()
+            content.addView(TextView(this).apply {
+                text = node.title
+                textSize = 19f
+                setTextColor(0xFF202020.toInt())
                 setTypeface(null, android.graphics.Typeface.BOLD)
-                maxLines = 1
+                setPadding(dp(10), dp(12), dp(8), dp(10))
+                setBackgroundColor(0xFFE3E3E3.toInt())
+            }, LinearLayout.LayoutParams(-1, -2))
+            content.addView(TextView(this).apply {
+                text = node.detail
+                textSize = 12f
+                setTextColor(0xFFBDBDBD.toInt())
+                setPadding(dp(4), dp(12), dp(4), dp(14))
             })
-            labels.addView(TextView(this).apply {
-                text = detail; textSize = 11f; setTextColor(0xFFB0B0B0.toInt())
-                maxLines = 2
-            })
-            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(TextView(this).apply {
-                text = "›"; textSize = 25f; gravity = android.view.Gravity.CENTER
-                setTextColor(0xFFBFC6CD.toInt())
-            }, LinearLayout.LayoutParams(dp(24), dp(42)))
-            items.addView(row, LinearLayout.LayoutParams(-1, dp(64)).apply {
-                bottomMargin = dp(7)
-            })
+            if (node.actions.isEmpty()) {
+                content.addView(TextView(this).apply {
+                    text = "Selecciona una opción relacionada en el panel de navegación."
+                    textSize = 12f
+                    setTextColor(0xFF999999.toInt())
+                    setPadding(dp(4), dp(8), dp(4), dp(8))
+                })
+            }
+            node.actions.forEach { action ->
+                val row = TextView(this).apply {
+                    text = "›   " + action.first
+                    textSize = 13f
+                    setTextColor(0xFFF0F0F0.toInt())
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(dp(10), dp(10), dp(8), dp(10))
+                    minHeight = dp(46)
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF303030.toInt())
+                        setStroke(dp(1), 0xFF454545.toInt())
+                    }
+                    isClickable = true
+                    setOnClickListener { dialog.dismiss(); action.second.invoke() }
+                }
+                content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            }
         }
-
-        section("Reproducción")
-        action("Audio", "Elegir pista de sonido") { showAudioSubsPanel("Audio") }
-        action("Subtítulos", "Pistas VLC, archivos externos y sincronización") { showAudioSubsPanel("Subs") }
-        action("Velocidad y herramientas", "Velocidad, salto, repetición A-B y temporizador") { showPlaybackTools() }
-        action("Decodificación", if (isHw) "Aceleración por hardware activada" else "Decodificación por software activada") {
-            btnHwSw.performClick()
+        var selected = 1
+        nodes.forEachIndexed { index, node ->
+            val row = TextView(this).apply {
+                text = (if (node.depth == 0) "▾  " else "   ") + node.title
+                textSize = if (node.depth == 0) 12f else 11f
+                setTextColor(if (index == selected) 0xFFFFFFFF.toInt() else if (node.depth == 0) 0xFFD4D4D4.toInt() else 0xFFB7B7B7.toInt())
+                setPadding(dp(5 + node.depth * 7), dp(9), dp(3), dp(9))
+                minHeight = dp(36)
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (index == selected) 0xFF3B3B3B.toInt() else 0xFF242424.toInt())
+                    cornerRadius = dp(3).toFloat()
+                }
+                isClickable = true
+                setOnClickListener {
+                    selected = index
+                    for (j in 0 until nav.childCount) {
+                        val child = nav.getChildAt(j) as? TextView ?: continue
+                        child.setTextColor(if (j == selected) 0xFFFFFFFF.toInt() else if (nodes[j].depth == 0) 0xFFD4D4D4.toInt() else 0xFFB7B7B7.toInt())
+                        child.background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(if (j == selected) 0xFF3B3B3B.toInt() else 0xFF242424.toInt())
+                            cornerRadius = dp(3).toFloat()
+                        }
+                    }
+                    renderNode(node)
+                }
+            }
+            nav.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
         }
-        action("Intervalo de salto", "Doble toque: ${seekIntervalSeconds} segundos") { showSeekIntervalDialog() }
-
-        section("Pantalla e interfaz")
-        action("Imagen y pantalla", "Relación de aspecto, orientación y notch") { showImagePanel() }
-        action("Vídeo bajo el notch", if (displayUnderNotch) "Activado" else "Desactivado") {
-            displayUnderNotch = !displayUnderNotch
-            getSharedPreferences("mpm_player", MODE_PRIVATE).edit()
-                .putBoolean("display_under_notch", displayUnderNotch).apply()
-            applyDisplayUnderNotch()
-            showOsd(if (displayUnderNotch) "Vídeo bajo el notch activado" else "Vídeo bajo el notch desactivado")
-        }
-        val floatingScreenshot = getSharedPreferences("mpm_player", MODE_PRIVATE)
-            .getBoolean("floating_screenshot", false)
-        action("Botón flotante de captura", if (floatingScreenshot) "Visible durante la reproducción" else "Oculto") {
-            toggleFloatingScreenshot()
-        }
-        action("Controles del reproductor", "Mostrar u ocultar la barra de reproducción") {
-            setControlsVisible(!isControlsVisible)
-        }
-
-        section("Biblioteca")
-        action("Volver a la biblioteca", "Vídeos, carpetas, recientes y favoritos") {
-            welcomeScreen.visibility = View.VISIBLE
-            setControlsVisible(false)
-            renderLibrary("Videos")
-            showSystemBars()
-        }
+        renderNode(nodes[selected])
         dialog.setContentView(root)
         dialog.show()
-        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0x00000000))
-        dialog.window?.setLayout(minOf(dp(390), resources.displayMetrics.widthPixels - dp(24)), -1)
-        dialog.window?.setGravity(android.view.Gravity.END)
-        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        dialog.window?.attributes = dialog.window?.attributes?.apply { dimAmount = 0.58f }
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF202020.toInt()))
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.96f).toInt(), (resources.displayMetrics.heightPixels * 0.88f).toInt())
+        dialog.window?.setGravity(android.view.Gravity.CENTER)
     }
 
     private fun showCastDialog() {
