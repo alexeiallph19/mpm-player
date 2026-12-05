@@ -190,6 +190,11 @@
             <LinearLayout android:id="@+id/playerControlsLeft" android:layout_width="wrap_content"
                 android:layout_height="match_parent" android:gravity="center_vertical|start"
                 android:orientation="horizontal">
+                <ImageButton android:id="@+id/btnPreviousFile" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="28dp" android:layout_height="34dp" android:minWidth="0dp" android:minHeight="0dp"
+                    android:src="@drawable/mpm_ic_prev_file" android:scaleType="fitCenter" android:padding="7dp"
+                    android:background="@android:color/transparent" android:contentDescription="Archivo anterior"
+                    android:tint="#E6E6E6" />
                 <ImageButton android:id="@+id/btnBack" style="@style/Widget.AppCompat.Button.Borderless"
                     android:layout_width="32dp" android:layout_height="34dp" android:minWidth="0dp" android:minHeight="0dp"
                     android:src="@drawable/mpm_ic_previous" android:scaleType="fitCenter" android:padding="7dp"
@@ -204,6 +209,11 @@
                     android:layout_width="30dp" android:layout_height="34dp" android:minWidth="0dp" android:minHeight="0dp"
                     android:src="@drawable/mpm_ic_next" android:scaleType="fitCenter" android:padding="7dp"
                     android:background="@android:color/transparent" android:contentDescription="Avanzar 5 segundos"
+                    android:tint="#E6E6E6" />
+                <ImageButton android:id="@+id/btnNextFile" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="28dp" android:layout_height="34dp" android:minWidth="0dp" android:minHeight="0dp"
+                    android:src="@drawable/mpm_ic_next_file" android:scaleType="fitCenter" android:padding="7dp"
+                    android:background="@android:color/transparent" android:contentDescription="Archivo siguiente"
                     android:tint="#E6E6E6" />
             </LinearLayout>
             <LinearLayout android:id="@+id/playerControlsCenter" android:layout_width="0dp"
@@ -233,16 +243,38 @@
                     android:progressTint="#D8D8D8" android:progressBackgroundTint="#666666"
                     android:thumbTint="#E8E8E8" android:contentDescription="Volumen" />
                 <ImageButton android:id="@+id/btnOrientationLock" style="@style/Widget.AppCompat.Button.Borderless"
-                    android:layout_width="1dp" android:layout_height="1dp" android:visibility="gone" android:layout_marginStart="0dp"
+                    android:layout_width="28dp" android:layout_height="34dp" android:layout_marginStart="2dp"
                     android:background="@android:color/transparent" android:src="@drawable/mpm_ic_rotation_auto"
                     android:scaleType="fitCenter" android:padding="7dp" android:contentDescription="Bloquear orientación"
                     android:tint="#E8E8E8" />
+                <Button android:id="@+id/btnSpeed" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="42dp" android:layout_height="34dp" android:minWidth="0dp" android:minHeight="0dp"
+                    android:visibility="visible" android:text="1.00×" android:textAllCaps="false"
+                    android:textSize="11sp" android:textColor="#E8E8E8" android:background="@android:color/transparent" android:padding="2dp" />
+                <ImageButton android:id="@+id/btnPlaylistToolbar" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="28dp" android:layout_height="34dp" android:visibility="gone"
+                    android:src="@drawable/mpm_ic_playlist" android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" android:padding="7dp" android:tint="#E8E8E8" android:contentDescription="Lista de reproducción" />
+                <ImageButton android:id="@+id/btnShuffleToolbar" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="28dp" android:layout_height="34dp" android:visibility="gone"
+                    android:src="@drawable/mpm_ic_shuffle" android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" android:padding="7dp" android:tint="#E8E8E8" android:contentDescription="Reproducción aleatoria" />
+                <ImageButton android:id="@+id/btnRepeatToolbar" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="28dp" android:layout_height="34dp" android:visibility="gone"
+                    android:src="@drawable/mpm_ic_repeat" android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" android:padding="7dp" android:tint="#E8E8E8" android:contentDescription="Repetir reproducción" />
+                <ImageButton android:id="@+id/btnInfoToolbar" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="28dp" android:layout_height="34dp" android:visibility="gone"
+                    android:src="@drawable/mpm_ic_info" android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" android:padding="7dp" android:tint="#E8E8E8" android:contentDescription="Información del medio" />
+                <ImageButton android:id="@+id/btnFullscreenToolbar" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="28dp" android:layout_height="34dp" android:visibility="gone"
+                    android:src="@drawable/mpm_ic_fullscreen" android:background="@android:color/transparent"
+                    android:scaleType="fitCenter" android:padding="7dp" android:tint="#E8E8E8" android:contentDescription="Pantalla completa" />
                 <ImageButton android:id="@+id/btnRotateBottom" android:layout_width="1dp" android:layout_height="1dp"
                     android:visibility="gone" android:src="@drawable/mpm_ic_rotate" />
                 <ImageButton android:id="@+id/btnCastBottom" android:layout_width="1dp" android:layout_height="1dp"
                     android:visibility="gone" android:src="@drawable/mpm_ic_cast" />
-                <Button android:id="@+id/btnSpeed" android:layout_width="1dp" android:layout_height="1dp"
-                    android:visibility="gone" android:text="1.00×" />
                 <Button android:id="@+id/btnMainMenu" android:layout_width="1dp" android:layout_height="1dp"
                     android:visibility="gone" android:text="⋮" />
             </LinearLayout>

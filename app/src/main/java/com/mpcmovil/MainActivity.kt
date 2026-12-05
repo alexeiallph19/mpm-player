@@ -494,6 +494,107 @@ class MainActivity : AppCompatActivity() {
         }.setNegativeButton("Cerrar", null).show()
     }
 
+    private fun playAdjacentFile(direction: Int) {
+        if (playlist.isEmpty() || playlistIndex !in playlist.indices) {
+            Toast.makeText(this, "No hay más archivos en la lista de reproducción", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val nextIndex = if (playbackMode == 3 && playlist.size > 1) {
+            var candidate = playlistIndex
+            repeat(6) { if (candidate == playlistIndex) candidate = (0 until playlist.size).random() }
+            candidate
+        } else playlistIndex + direction
+        if (nextIndex !in playlist.indices) {
+            if (playbackMode == 1) playlistIndex = if (direction > 0) 0 else playlist.lastIndex
+            else if (playbackMode == 2 && currentUri != null) { play(currentUri!!, 0L); return }
+            else { Toast.makeText(this, if (direction > 0) "Fin de la lista" else "Inicio de la lista", Toast.LENGTH_SHORT).show(); return }
+        } else playlistIndex = nextIndex
+        play(playlist[playlistIndex], 0L)
+    }
+
+    private fun toggleShuffleMode() {
+        playbackMode = if (playbackMode == 3) 0 else 3
+        getSharedPreferences("mpm_player", MODE_PRIVATE).edit().putInt("playback_mode", playbackMode).apply()
+        showOsd("Aleatorio: " + if (playbackMode == 3) "activado" else "desactivado")
+    }
+
+    private fun toggleRepeatMode() {
+        playbackMode = if (playbackMode == 2) 0 else 2
+        getSharedPreferences("mpm_player", MODE_PRIVATE).edit().putInt("playback_mode", playbackMode).apply()
+        showOsd("Repetir archivo: " + if (playbackMode == 2) "activado" else "desactivado")
+    }
+
+    private fun showToolbarLayoutDialog() {
+        val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
+        val keys = arrayOf("toolbar_file_navigation", "toolbar_playlist", "toolbar_shuffle", "toolbar_repeat", "toolbar_info", "toolbar_fullscreen")
+        val labels = arrayOf("Archivo anterior / siguiente", "Lista de reproducción", "Aleatorio", "Repetir", "Información del medio", "Pantalla completa")
+        val checked = BooleanArray(keys.size) { i -> prefs.getBoolean(keys[i], true) }
+        MaterialAlertDialogBuilder(this).setTitle("Diseño de barra de herramientas")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked; prefs.edit().putBoolean(keys[which], isChecked).apply() }
+            .setPositiveButton("Aplicar") { _, _ -> applyResponsiveControls(); showOsd("Barra de herramientas actualizada") }
+            .setNegativeButton("Cerrar", null).show()
+    }
+
+    private fun showPlayerHelp() {
+        val help = "ARCHIVO\\nAbrir vídeos, transmisiones y subtítulos.\\n\\nVER\\nRelación de aspecto, pantalla completa, color e información del vídeo.\\n\\nREPRODUCIR\\nPlay/Pausa, detener, velocidad, repetición y temporizador.\\n\\nNAVEGAR\\nSaltar, cambiar de archivo y elegir pistas de audio/subtítulos.\\n\\nGESTOS\\nDoble toque para saltar; deslizar horizontalmente para buscar; deslizar verticalmente a la izquierda para brillo y a la derecha para volumen."
+        MaterialAlertDialogBuilder(this).setTitle("Ayuda de MPM Player").setMessage(help).setPositiveButton("Aceptar", null).show()
+    }
+
+    private fun invokePlayerFloatSetter(methodName: String, value: Float): Boolean {
+        val player = mediaPlayer ?: return false
+        return try {
+            val method = player.javaClass.methods.firstOrNull {
+                it.name == methodName && it.parameterTypes.size == 1 &&
+                    (it.parameterTypes[0] == java.lang.Float.TYPE || it.parameterTypes[0] == java.lang.Float::class.java)
+            } ?: return false
+            method.invoke(player, value); true
+        } catch (e: Exception) { Log.w("MPM_PLAYER", "No se pudo aplicar $methodName", e); false }
+    }
+
+    private fun showVideoColorDialog() {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
+        val names = arrayOf("Brillo", "Contraste", "Saturación", "Gamma")
+        val methods = arrayOf("setBrightness", "setContrast", "setSaturation", "setGamma")
+        names.forEachIndexed { index, name ->
+            root.addView(TextView(this).apply { text = name; setTextColor(0xFFEAEAEA.toInt()); textSize = 13f })
+            val bar = SeekBar(this).apply {
+                max = 200; progress = 100
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        if (fromUser && !invokePlayerFloatSetter(methods[index], progress / 100f))
+                            Toast.makeText(this@MainActivity, "Este ajuste no está disponible en el motor actual", Toast.LENGTH_SHORT).show()
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+                })
+            }
+            root.addView(bar, LinearLayout.LayoutParams(-1, dp(42)))
+        }
+        MaterialAlertDialogBuilder(this).setTitle("Ajustes de color").setView(root)
+            .setNeutralButton("Restablecer") { _, _ -> methods.forEach { invokePlayerFloatSetter(it, 1f) } }
+            .setPositiveButton("Cerrar", null).show()
+    }
+
+    private fun showSubtitleAppearanceDialog() {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
+        root.addView(TextView(this).apply { text = "Tamaño de subtítulos"; textSize = 14f; setTextColor(0xFFEAEAEA.toInt()) })
+        val scale = SeekBar(this).apply {
+            max = 200; progress = 100
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (fromUser && !invokePlayerFloatSetter("setSpuScale", progress.coerceAtLeast(10) / 100f))
+                        Toast.makeText(this@MainActivity, "El motor no permite cambiar el tamaño en esta pista", Toast.LENGTH_SHORT).show()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        root.addView(scale, LinearLayout.LayoutParams(-1, dp(48)))
+        MaterialAlertDialogBuilder(this).setTitle("Apariencia de subtítulos")
+            .setMessage("El tamaño se aplica si la versión de LibVLC y el formato admiten el ajuste. La fuente y los estilos incrustados dependen del renderizador.")
+            .setView(root).setPositiveButton("Cerrar", null).show()
+    }
+
     private fun showPlayerSettings() {
         // MPC-HC style options tree, adapted to a touch-friendly Android split view.
         val dialog = android.app.Dialog(this)
@@ -544,7 +645,8 @@ class MainActivity : AppCompatActivity() {
                 "Favoritos" to { showFavorites() },
                 "Lista de reproducción" to { showPlaylist() }
             )),
-            OptionNode("Barra de herramientas", 1, "Visibilidad de los controles durante la reproducción.", listOf(
+            OptionNode("Barra de herramientas", 1, "Personaliza las acciones disponibles en la barra del reproductor.", listOf(
+                "Diseño y botones…" to { showToolbarLayoutDialog() },
                 "Mostrar / ocultar controles" to { setControlsVisible(!isControlsVisible) }
             )),
             OptionNode("Interfaz de usuario", 1, "Pantalla completa, notch y controles flotantes.", listOf(
@@ -600,14 +702,16 @@ class MainActivity : AppCompatActivity() {
                 "Abrir archivo de subtítulos" to { pickExternalSubtitle() },
                 "Sincronización de subtítulos" to { showSubtitleDelayDialog() }
             )),
-            OptionNode("Estilo predeterminado", 1, "La apariencia depende del renderizador de subtítulos de LibVLC.", listOf(
+            OptionNode("Estilo predeterminado", 1, "Tamaño de subtítulos y compatibilidad del renderizador.", listOf(
+                "Apariencia de subtítulos…" to { showSubtitleAppearanceDialog() },
                 "Opciones de subtítulos" to { showAudioSubsPanel("Subs") }
             )),
             OptionNode("Varias", 1, "Herramientas relacionadas con subtítulos.", listOf(
                 "Sincronización" to { showSubtitleDelayDialog() }
             )),
-            OptionNode("Ajustes", 0, "Ajustes de imagen y pantalla.", listOf(
-                "Imagen y pantalla" to { showImagePanel() }
+            OptionNode("Ajustes", 0, "Ajustes de imagen, color y pantalla.", listOf(
+                "Imagen y pantalla" to { showImagePanel() },
+                "Ajustes de color…" to { showVideoColorDialog() }
             )),
             OptionNode("Varios", 0, "Funciones adicionales de red y reproducción.", listOf(
                 "Abrir transmisión de red" to { showNetworkStreamDialog() },
@@ -1175,6 +1279,7 @@ class MainActivity : AppCompatActivity() {
                 items += "Archivos recientes" to { showRecentFiles() }
                 items += "Información del medio" to { showMediaInfo() }
                 items += "Estadísticas de reproducción" to { showStatisticsPanel() }
+                items += "Cerrar archivo" to { stopPlaybackToLibrary() }
             }
             "Ver" -> {
                 items += "Relación de aspecto" to { showAspectMenu() }
@@ -1189,6 +1294,9 @@ class MainActivity : AppCompatActivity() {
                 items += "Pantalla completa" to { enterImmersiveMode() }
                 items += "Emitir a dispositivo…" to { showCastDialog() }
                 items += "Tomar captura de pantalla" to { takeScreenshot() }
+                items += "Lista de reproducción" to { showPlaylist() }
+                items += "Ajustes de color…" to { showVideoColorDialog() }
+                items += "Estadísticas" to { showStatisticsPanel() }
             }
             "Reproducir" -> {
                 items += "Reproducir / Pausar" to {
@@ -1202,13 +1310,12 @@ class MainActivity : AppCompatActivity() {
                     renderLibrary(libraryMode)
                     txtStatus.text = "Detenido"
                 }
-                items += "Velocidad" to {
-                    speedIndex = (speedIndex + 1) % speeds.size
-                    val speed = speeds[speedIndex]
-                    mediaPlayer?.rate = speed
-                    btnSpeed.text = String.format(Locale.US, "%.2f×", speed)
-                    showOsd("Velocidad: ${speed}X")
-                }
+                items += "Velocidad…" to { showSpeedMenu() }
+                items += "Modo de reproducción…" to { showPlaybackModeMenu() }
+                items += "Ir a un tiempo…" to { showJumpToTime() }
+                items += "Herramientas A-B…" to { showPlaybackTools() }
+                items += "Archivo anterior" to { playAdjacentFile(-1) }
+                items += "Archivo siguiente" to { playAdjacentFile(1) }
             }
             "Navegar" -> {
                 items += "Retroceder 10 segundos" to {
@@ -1219,15 +1326,22 @@ class MainActivity : AppCompatActivity() {
                 }
                 items += "Pistas de audio" to { pickAudio() }
                 items += "Pistas de subtítulos" to { pickSubtitles() }
+                items += "Lista de reproducción" to { showPlaylist() }
+                items += "Ir a un tiempo…" to { showJumpToTime() }
             }
             "Favoritos" -> {
                 items += "Guardar video actual" to { saveFavorite() }
                 items += "Abrir favoritos" to { showFavorites() }
             }
-            "Ayuda" -> items += "Acerca de MPM Player" to {
-                MaterialAlertDialogBuilder(this).setTitle("MPM Player")
-                    .setMessage("Reproductor multimedia para Android.\\n\\nUsa Archivo para abrir videos y subtítulos, Ver para ajustar la pantalla, y Reproducir o Navegar para controlar la reproducción.")
-                    .setPositiveButton("Aceptar", null).show()
+            "Ayuda" -> {
+                items += "Ayuda y controles" to { showPlayerHelp() }
+                items += "Información del medio" to { showMediaInfo() }
+                items += "Estadísticas de reproducción" to { showStatisticsPanel() }
+                items += "Acerca de MPM Player" to {
+                    MaterialAlertDialogBuilder(this).setTitle("MPM Player")
+                        .setMessage("Reproductor multimedia para Android basado en LibVLC. Interfaz y controles inspirados en MPC-HC; no es una versión oficial de MPC-HC.")
+                        .setPositiveButton("Aceptar", null).show()
+                }
             }
         }
         showMpmMenu(anchor, section.uppercase(), items)
@@ -1333,9 +1447,22 @@ class MainActivity : AppCompatActivity() {
 
         // Keep each control group inside its own third of the row. On narrow
         // portrait screens Cast stays available in the main menu, avoiding overlap.
+        val wideToolbar = densityWidth >= 600f
+        val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
+        val showFileNavigation = prefs.getBoolean("toolbar_file_navigation", true)
+        val leftWidths = if (wideToolbar && showFileNavigation) intArrayOf(28, 32, 30, 30, 28) else intArrayOf(0, 32, 30, 30, 0)
         val centerWidths = intArrayOf(42)
-        val rightWidths = intArrayOf(32, 32, 84, 0, 0, 0, 0, 0)
+        val rightWidths = if (wideToolbar)
+            intArrayOf(30, 30, 70, 28, 42,
+                if (prefs.getBoolean("toolbar_playlist", true)) 28 else 0,
+                if (prefs.getBoolean("toolbar_shuffle", true)) 28 else 0,
+                if (prefs.getBoolean("toolbar_repeat", true)) 28 else 0,
+                if (prefs.getBoolean("toolbar_info", true)) 28 else 0,
+                if (prefs.getBoolean("toolbar_fullscreen", true)) 28 else 0,
+                0, 0, 0)
+        else intArrayOf(28, 28, 58, 28, 38, 0, 0, 0, 0, 0, 0, 0, 0)
         val groups = listOf(
+            R.id.playerControlsLeft to leftWidths,
             R.id.playerControlsCenter to centerWidths,
             R.id.playerControlsRight to rightWidths
         )
@@ -1402,6 +1529,15 @@ class MainActivity : AppCompatActivity() {
         volumeSeekBar = findViewById(R.id.volumeSeekBar)
         findViewById<ImageButton>(R.id.btnOrientationLock).setOnClickListener { toggleOrientationLock() }
         findViewById<ImageButton>(R.id.btnStopIcon).setOnClickListener { stopPlaybackToLibrary() }
+        findViewById<ImageButton>(R.id.btnPreviousFile).setOnClickListener { playAdjacentFile(-1) }
+        findViewById<ImageButton>(R.id.btnNextFile).setOnClickListener { playAdjacentFile(1) }
+        findViewById<ImageButton>(R.id.btnPlaylistToolbar).setOnClickListener { showPlaylist() }
+        findViewById<ImageButton>(R.id.btnShuffleToolbar).setOnClickListener { toggleShuffleMode() }
+        findViewById<ImageButton>(R.id.btnRepeatToolbar).setOnClickListener { toggleRepeatMode() }
+        findViewById<ImageButton>(R.id.btnInfoToolbar).setOnClickListener { showMediaInfo() }
+        findViewById<ImageButton>(R.id.btnFullscreenToolbar).setOnClickListener {
+            if (immersiveMode) showSystemBars() else enterImmersiveMode()
+        }
         updateOrientationLockIcon()
         volumeSeekBar.max = 200
         volumeSeekBar.progress = (mediaPlayer?.volume ?: 100).coerceIn(0, 200)
