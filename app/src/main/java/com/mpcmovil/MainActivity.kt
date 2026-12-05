@@ -1447,20 +1447,22 @@ class MainActivity : AppCompatActivity() {
 
         // Keep each control group inside its own third of the row. On narrow
         // portrait screens Cast stays available in the main menu, avoiding overlap.
-        val wideToolbar = densityWidth >= 600f
+        // The compact MPC-HC toolbar is sized to fit common phone widths in landscape.
+        // On very narrow portrait layouts, secondary actions remain available from the menus.
+        val wideToolbar = densityWidth >= 360f
         val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
         val showFileNavigation = prefs.getBoolean("toolbar_file_navigation", true)
-        val leftWidths = if (wideToolbar && showFileNavigation) intArrayOf(28, 32, 30, 30, 28) else intArrayOf(0, 32, 30, 30, 0)
-        val centerWidths = intArrayOf(42)
+        val leftWidths = if (wideToolbar && showFileNavigation) intArrayOf(22, 24, 24, 24, 22) else intArrayOf(0, 26, 26, 26, 0)
+        val centerWidths = intArrayOf(32)
         val rightWidths = if (wideToolbar)
-            intArrayOf(30, 30, 70, 28, 42,
-                if (prefs.getBoolean("toolbar_playlist", true)) 28 else 0,
-                if (prefs.getBoolean("toolbar_shuffle", true)) 28 else 0,
-                if (prefs.getBoolean("toolbar_repeat", true)) 28 else 0,
-                if (prefs.getBoolean("toolbar_info", true)) 28 else 0,
-                if (prefs.getBoolean("toolbar_fullscreen", true)) 28 else 0,
+            intArrayOf(20, 20, 40, 20, 30,
+                if (prefs.getBoolean("toolbar_playlist", true)) 20 else 0,
+                if (prefs.getBoolean("toolbar_shuffle", true)) 20 else 0,
+                if (prefs.getBoolean("toolbar_repeat", true)) 20 else 0,
+                if (prefs.getBoolean("toolbar_info", true)) 20 else 0,
+                if (prefs.getBoolean("toolbar_fullscreen", true)) 20 else 0,
                 0, 0, 0)
-        else intArrayOf(28, 28, 58, 28, 38, 0, 0, 0, 0, 0, 0, 0, 0)
+        else intArrayOf(24, 24, 48, 24, 34, 0, 0, 0, 0, 0, 0, 0, 0)
         val groups = listOf(
             R.id.playerControlsLeft to leftWidths,
             R.id.playerControlsCenter to centerWidths,
