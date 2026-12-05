@@ -553,59 +553,104 @@ class MainActivity : AppCompatActivity() {
 
     private fun showVideoColorDialog() {
         val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
-        val keys = arrayOf("video_brightness", "video_contrast", "video_saturation", "video_gamma")
-        val labels = arrayOf("Brillo", "Contraste", "Saturación", "Gamma")
-        val defaults = floatArrayOf(1f, 1f, 1f, 1f)
-        val minimums = floatArrayOf(0f, 0f, 0f, 0.1f)
-        val maximums = floatArrayOf(2f, 2f, 3f, 3f)
-        val values = FloatArray(4) { i -> prefs.getFloat(keys[i], defaults[i]) }
-        val bars = arrayOfNulls<SeekBar>(4)
-        val valueLabels = arrayOfNulls<TextView>(4)
+        // MPC-HC ColorControlsDlg: Brightness, Contrast, Hue and Saturation.
+        // Values are centered at zero, matching MPC-HC's control model.
+        val keys = arrayOf(
+            "mpc_color_brightness",
+            "mpc_color_contrast",
+            "mpc_color_hue",
+            "mpc_color_saturation"
+        )
+        val labels = arrayOf("Brillo", "Contraste", "Tono", "Saturación")
+        val minimums = intArrayOf(-100, -100, -180, -100)
+        val maximums = intArrayOf(100, 100, 180, 100)
+        val legacyKeys = arrayOf("video_brightness", "video_contrast", null, "video_saturation")
+        val values = IntArray(4) { index ->
+            if (prefs.contains(keys[index])) {
+                prefs.getInt(keys[index], 0).coerceIn(minimums[index], maximums[index])
+            } else {
+                val legacyKey = legacyKeys[index]
+                if (legacyKey == null) 0
+                else {
+                    val legacyValue = prefs.getFloat(legacyKey, 1f)
+                    Math.round((legacyValue - 1f) * 100f)
+                        .coerceIn(minimums[index], maximums[index])
+                }
+            }
+        }
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(4))
+            setPadding(dp(18), dp(8), dp(18), dp(8))
         }
-        fun formatValue(v: Float) = String.format(Locale.US, "%.2f", v)
+        fun formatValue(value: Int): String = if (value > 0) "+$value" else value.toString()
+
         labels.forEachIndexed { index, label ->
-            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-            line.addView(TextView(this).apply {
-                text = label; setTextColor(0xFFEAEAEA.toInt()); textSize = 14f
-            }, LinearLayout.LayoutParams(0, dp(36), 1f))
-            valueLabels[index] = TextView(this).apply {
-                text = formatValue(values[index]); setTextColor(0xFFBDBDBD.toInt()); textSize = 13f
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
             }
-            line.addView(valueLabels[index])
+            line.addView(TextView(this).apply {
+                text = label
+                setTextColor(0xFFEAEAEA.toInt())
+                textSize = 14f
+            }, LinearLayout.LayoutParams(0, dp(36), 1f))
+            val valueLabel = TextView(this).apply {
+                text = formatValue(values[index])
+                setTextColor(0xFFBDBDBD.toInt())
+                textSize = 13f
+            }
+            line.addView(valueLabel)
             root.addView(line)
-            bars[index] = SeekBar(this).apply {
-                max = 200
-                progress = (((values[index] - minimums[index]) / (maximums[index] - minimums[index])) * max).toInt().coerceIn(0, max)
+
+            root.addView(SeekBar(this).apply {
+                max = maximums[index] - minimums[index]
+                progress = values[index] - minimums[index]
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                        values[index] = minimums[index] + (maximums[index] - minimums[index]) * progress / 200f
-                        valueLabels[index]?.text = formatValue(values[index])
+                        if (fromUser) {
+                            values[index] = minimums[index] + progress
+                            valueLabel.text = formatValue(values[index])
+                        }
                     }
                     override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
                     override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
                 })
-            }
-            root.addView(bars[index], LinearLayout.LayoutParams(-1, dp(46)))
+            }, LinearLayout.LayoutParams(-1, dp(46)))
         }
-        MaterialAlertDialogBuilder(this).setTitle("Ajustes de color")
-            .setMessage("Los cambios se aplican al volver a abrir el vídeo desde la posición actual.")
-            .setView(root)
-            .setNeutralButton("Restablecer") { _, _ ->
-                prefs.edit().putFloat(keys[0], 1f).putFloat(keys[1], 1f)
-                    .putFloat(keys[2], 1f).putFloat(keys[3], 1f).apply()
-                currentUri?.let { uri -> val position = mediaPlayer?.time ?: 0L; play(uri, position) }
+
+        // Keep the action buttons visible on short landscape screens; only the sliders scroll.
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(root, ViewGroup.LayoutParams(-1, -2))
+        }
+
+        fun saveAndApply(reset: Boolean = false) {
+            if (reset) values.fill(0)
+            prefs.edit().apply {
+                keys.forEachIndexed { index, key -> putInt(key, values[index]) }
+            }.apply()
+            val uri = currentUri
+            if (uri != null) {
+                val position = mediaPlayer?.time ?: 0L
+                play(uri, position)
+            } else {
+                Toast.makeText(
+                    this,
+                    "Ajustes guardados para el próximo vídeo",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
-            .setPositiveButton("Aplicar") { _, _ ->
-                prefs.edit().apply { values.forEachIndexed { i, value -> putFloat(keys[i], value) } }.apply()
-                currentUri?.let { uri ->
-                    val position = mediaPlayer?.time ?: 0L
-                    play(uri, position)
-                } ?: Toast.makeText(this, "Ajustes guardados para el próximo vídeo", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Cancelar", null).show()
+        }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Controles de color")
+            .setMessage("Ajustes al estilo MPC-HC. Los cambios se aplican al pulsar Aplicar.")
+            .setView(scroll)
+            .setNeutralButton("Restablecer") { _, _ -> saveAndApply(reset = true) }
+            .setPositiveButton("Aplicar") { _, _ -> saveAndApply() }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun showSubtitleAppearanceDialog() {
@@ -1328,7 +1373,6 @@ class MainActivity : AppCompatActivity() {
                 items += "Emitir a dispositivo…" to { showCastDialog() }
                 items += "Tomar captura de pantalla" to { takeScreenshot() }
                 items += "Lista de reproducción" to { showPlaylist() }
-                items += "Ajustes de color…" to { showVideoColorDialog() }
                 items += "Estadísticas" to { showStatisticsPanel() }
             }
             "Reproducir" -> {
@@ -1343,6 +1387,7 @@ class MainActivity : AppCompatActivity() {
                     renderLibrary(libraryMode)
                     txtStatus.text = "Detenido"
                 }
+                items += "Controles de color…" to { showVideoColorDialog() }
                 items += "Velocidad…" to { showSpeedMenu() }
                 items += "Modo de reproducción…" to { showPlaybackModeMenu() }
                 items += "Ir a un tiempo…" to { showJumpToTime() }
@@ -2215,16 +2260,16 @@ class MainActivity : AppCompatActivity() {
                 media = preparedMedia
                 preparedMedia.addOption(":file-caching=2000")
                 val colorPrefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
-                val brightness = colorPrefs.getFloat("video_brightness", 1f)
-                val contrast = colorPrefs.getFloat("video_contrast", 1f)
-                val saturation = colorPrefs.getFloat("video_saturation", 1f)
-                val gamma = colorPrefs.getFloat("video_gamma", 1f)
-                if (brightness != 1f || contrast != 1f || saturation != 1f || gamma != 1f) {
+                val brightnessOffset = colorPrefs.getInt("mpc_color_brightness", 0).coerceIn(-100, 100)
+                val contrastOffset = colorPrefs.getInt("mpc_color_contrast", 0).coerceIn(-100, 100)
+                val hue = colorPrefs.getInt("mpc_color_hue", 0).coerceIn(-180, 180)
+                val saturationOffset = colorPrefs.getInt("mpc_color_saturation", 0).coerceIn(-100, 100)
+                if (brightnessOffset != 0 || contrastOffset != 0 || hue != 0 || saturationOffset != 0) {
                     preparedMedia.addOption(":video-filter=adjust")
-                    preparedMedia.addOption(":brightness=$brightness")
-                    preparedMedia.addOption(":contrast=$contrast")
-                    preparedMedia.addOption(":saturation=$saturation")
-                    preparedMedia.addOption(":gamma=$gamma")
+                    preparedMedia.addOption(":brightness=${1f + brightnessOffset / 100f}")
+                    preparedMedia.addOption(":contrast=${1f + contrastOffset / 100f}")
+                    preparedMedia.addOption(":hue=$hue")
+                    preparedMedia.addOption(":saturation=${1f + saturationOffset / 100f}")
                 }
                 val inputMode = if (uri.scheme == "content") "AssetFileDescriptor" else "URI directa"
                 val descriptorInfo = afd?.let { descriptor ->
