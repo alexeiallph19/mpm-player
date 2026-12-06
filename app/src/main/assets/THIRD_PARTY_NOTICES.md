@@ -15,7 +15,7 @@ MPM Player incorpora componentes de interfaz derivados del proyecto VLC for Andr
 
 Los archivos adaptados incluyen avisos de atribución. Los cambios específicos de MPM Player están identificados en el código.
 
-MPM Player se distribuye bajo GNU GPL v2 o cualquier versión posterior en lo que respecta a la obra derivada que incorpora estos componentes. Las dependencias de terceros conservan sus respectivas licencias. En particular, LibVLC mantiene la licencia indicada por VideoLAN para esa biblioteca.
+MPM Player se distribuye bajo GNU GPL v2 o cualquier versión posterior en lo que respecta a la obra derivada que incorpora estos componentes. Las dependencias de terceros conservan sus respectivas licencias. LibVLC Android AAR 3.7.7 se conserva únicamente para descubrimiento y emisión a dispositivos; el motor LibVLC se distribuye bajo LGPL-2.1-or-later. El texto de la LGPL se incluye en `licenses/LibVLC-LGPL-2.1.txt`; los componentes VLC derivados de la app siguen bajo GPL-2.0-or-later.
 
 La interfaz y la integración en MPM Player han sido adaptadas; MPM Player no es una versión oficial de VLC ni está afiliado a VideoLAN.
 ## Integración Android de libmpv
