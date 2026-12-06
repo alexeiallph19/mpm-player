@@ -24,7 +24,7 @@ La interfaz y la integración en MPM Player han sido adaptadas; MPM Player no es
 - Revisión fijada para la integración: `1d3d90ab7c4f5f2e8939f90855b0ba56722851e3`
 - Archivos de puente Kotlin incorporados desde ese proyecto: `MPVLib.kt` y `BaseMPVView.kt`.
 - Licencia de esos archivos: MIT. Texto completo en `LICENSES/MPV-ANDROID-MIT.txt` y en los assets de la aplicación.
-- La integración del motor nativo se compilará desde las fuentes fijadas; no se distribuyen binarios descargados de terceros sin trazabilidad.
+- El motor nativo se compila desde las fuentes fijadas; no se distribuyen binarios del motor descargados sin trazabilidad.
 ## Bibliotecas nativas de reproducción
 
 La compilación fija mpv-android en `1d3d90ab7c4f5f2e8939f90855b0ba56722851e3` y construye las bibliotecas desde sus fuentes. El script de MPM conserva la configuración upstream de FFmpeg `--enable-{gpl,version3}`. Mbed TLS 3 requiere `--enable-version3`; por eso el conjunto de bibliotecas nativas y el APK se distribuyen bajo GPL-3.0-or-later. El código fuente del proyecto sigue siendo GPL-2.0-or-later, cuya cláusula `or later` permite esa distribución.
