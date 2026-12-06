@@ -589,106 +589,49 @@ class MainActivity : AppCompatActivity() {
 
     private fun showVideoColorDialog() {
         val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
-        // MPC-HC ColorControlsDlg: Brightness, Contrast, Hue and Saturation.
-        // Values are centered at zero, matching MPC-HC's control model.
-        val keys = arrayOf(
-            "mpc_color_brightness",
-            "mpc_color_contrast",
-            "mpc_color_hue",
-            "mpc_color_saturation"
-        )
+        // MPC-HC uses four centered controls. Apply every movement live; no
+        // confirmation button is needed, so the panel remains usable in landscape.
+        val keys = arrayOf("mpc_color_brightness", "mpc_color_contrast", "mpc_color_hue", "mpc_color_saturation")
         val labels = arrayOf("Brillo", "Contraste", "Tono", "Saturación")
         val minimums = intArrayOf(-100, -100, -180, -100)
         val maximums = intArrayOf(100, 100, 180, 100)
         val legacyKeys = arrayOf("video_brightness", "video_contrast", null, "video_saturation")
-        val values = IntArray(4) { index ->
-            if (prefs.contains(keys[index])) {
-                prefs.getInt(keys[index], 0).coerceIn(minimums[index], maximums[index])
-            } else {
-                val legacyKey = legacyKeys[index]
-                if (legacyKey == null) 0
-                else {
-                    val legacyValue = prefs.getFloat(legacyKey, 1f)
-                    Math.round((legacyValue - 1f) * 100f)
-                        .coerceIn(minimums[index], maximums[index])
-                }
+        val values = IntArray(4) { i ->
+            if (prefs.contains(keys[i])) prefs.getInt(keys[i], 0).coerceIn(minimums[i], maximums[i])
+            else legacyKeys[i]?.let { Math.round((prefs.getFloat(it, 1f) - 1f) * 100f).coerceIn(minimums[i], maximums[i]) } ?: 0
+        }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
+        fun formatValue(value: Int) = if (value > 0) "+$value" else value.toString()
+        fun persistAndApply() {
+            prefs.edit().apply { keys.forEachIndexed { i, key -> putInt(key, values[i]) } }.apply()
+            if (currentUri != null && !isPreparingPlayback) {
+                val result = applyVideoColorSettings()
+                if (result != 0) Log.w("MPM_PLAYER", "Ajuste de color no aplicado: $result")
             }
         }
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(8))
-        }
-        fun formatValue(value: Int): String = if (value > 0) "+$value" else value.toString()
-
         labels.forEachIndexed { index, label ->
-            val line = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-            }
-            line.addView(TextView(this).apply {
-                text = label
-                setTextColor(0xFFEAEAEA.toInt())
-                textSize = 14f
-            }, LinearLayout.LayoutParams(0, dp(36), 1f))
-            val valueLabel = TextView(this).apply {
-                text = formatValue(values[index])
-                setTextColor(0xFFBDBDBD.toInt())
-                textSize = 13f
-            }
-            line.addView(valueLabel)
-            root.addView(line)
-
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+            line.addView(TextView(this).apply { text = label; setTextColor(0xFFEAEAEA.toInt()); textSize = 14f }, LinearLayout.LayoutParams(0, dp(34), 1f))
+            val valueLabel = TextView(this).apply { text = formatValue(values[index]); setTextColor(0xFFBDBDBD.toInt()); textSize = 13f; typeface = android.graphics.Typeface.MONOSPACE }
+            line.addView(valueLabel); root.addView(line)
             root.addView(SeekBar(this).apply {
-                max = maximums[index] - minimums[index]
-                progress = values[index] - minimums[index]
+                max = maximums[index] - minimums[index]; progress = values[index] - minimums[index]
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                        if (fromUser) {
-                            values[index] = minimums[index] + progress
-                            valueLabel.text = formatValue(values[index])
-                        }
+                        if (fromUser) { values[index] = minimums[index] + progress; valueLabel.text = formatValue(values[index]); persistAndApply() }
                     }
                     override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
                     override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
                 })
-            }, LinearLayout.LayoutParams(-1, dp(46)))
+            }, LinearLayout.LayoutParams(-1, dp(42)))
         }
-
-        // Keep the action buttons visible on short landscape screens; only the sliders scroll.
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            addView(root, ViewGroup.LayoutParams(-1, -2))
-        }
-
-        fun saveAndApply(reset: Boolean = false) {
-            if (reset) values.fill(0)
-            prefs.edit().apply {
-                keys.forEachIndexed { index, key -> putInt(key, values[index]) }
-            }.apply()
-            val uri = currentUri
-            if (uri == null) {
-                Toast.makeText(this, "Ajustes guardados para el próximo vídeo", Toast.LENGTH_SHORT).show()
-            } else if (isPreparingPlayback) {
-                Toast.makeText(this, "Los ajustes se aplicarán al iniciar el vídeo", Toast.LENGTH_SHORT).show()
-            } else {
-                val result = applyVideoColorSettings()
-                if (result == 0) {
-                    showOsd(if (reset) "Color restablecido" else "Ajustes de color aplicados")
-                } else {
-                    Log.w("MPM_PLAYER", "El puente de color devolvió el código $result")
-                    Toast.makeText(this, "No se pudieron aplicar los ajustes de color (código $result)", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root, ViewGroup.LayoutParams(-1, -2)) }
         MaterialAlertDialogBuilder(this)
             .setTitle("Controles de color")
-            .setMessage("Ajustes al estilo MPC-HC. Los cambios se aplican al pulsar Aplicar.")
+            .setMessage("Los cambios se aplican al mover cada control, igual que en MPC-HC.")
             .setView(scroll)
-            .setNeutralButton("Restablecer") { _, _ -> saveAndApply(reset = true) }
-            .setPositiveButton("Aplicar") { _, _ -> saveAndApply() }
-            .setNegativeButton("Cancelar", null)
+            .setNeutralButton("Restablecer") { _, _ -> values.fill(0); persistAndApply(); showOsd("Controles de color restablecidos"); showVideoColorDialog() }
+            .setPositiveButton("Cerrar", null)
             .show()
     }
 
@@ -1579,8 +1522,8 @@ class MainActivity : AppCompatActivity() {
                 if (prefs.getBoolean("toolbar_repeat", true)) 34 else 0,
                 if (prefs.getBoolean("toolbar_info", true)) 34 else 0,
                 if (prefs.getBoolean("toolbar_fullscreen", true)) 34 else 0,
-                0, 0, 0)
-        else intArrayOf(34, 34, 58, 34, 40, 0, 0, 0, 0, 0, 0, 0, 0)
+                0, 0, 34)
+        else intArrayOf(34, 34, 58, 34, 40, 0, 0, 0, 0, 0, 0, 0, 34)
         val groups = listOf(
             R.id.playerControlsLeft to leftWidths,
             R.id.playerControlsCenter to centerWidths,

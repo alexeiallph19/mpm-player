@@ -136,8 +136,7 @@
                 android:layout_weight="1" android:gravity="start|center_vertical" android:maxLines="1"
                 android:ellipsize="middle" android:text="MPM Player" android:textColor="#F0F0F0"
                 android:textSize="14sp" android:fontFamily="sans-serif" android:paddingStart="8dp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="MPM-QT" android:textColor="#BDBDBD" android:textSize="13sp" android:paddingEnd="4dp" />
+            
         </LinearLayout>
         <HorizontalScrollView android:layout_width="match_parent" android:layout_height="40dp"
             android:fillViewport="false" android:scrollbars="none" android:background="#202020">
@@ -275,8 +274,10 @@
                     android:visibility="gone" android:src="@drawable/mpm_ic_rotate" />
                 <ImageButton android:id="@+id/btnCastBottom" android:layout_width="1dp" android:layout_height="1dp"
                     android:visibility="gone" android:src="@drawable/mpm_ic_cast" />
-                <Button android:id="@+id/btnMainMenu" android:layout_width="1dp" android:layout_height="1dp"
-                    android:visibility="gone" android:text="⋮" />
+                <Button android:id="@+id/btnMainMenu" style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="34dp" android:layout_height="34dp" android:minWidth="0dp" android:minHeight="0dp"
+                    android:visibility="visible" android:text="⋮" android:textSize="22sp" android:textColor="#E8E8E8"
+                    android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Más opciones" />
             </LinearLayout>
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="22dp"
