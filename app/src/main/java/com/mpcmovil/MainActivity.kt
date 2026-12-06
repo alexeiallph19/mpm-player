@@ -39,7 +39,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import org.videolan.libvlc.libmpv
+import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.RendererDiscoverer
 import org.videolan.libvlc.RendererItem
 import java.util.Locale
@@ -2060,13 +2060,13 @@ class MainActivity : AppCompatActivity() {
         opts.add("--network-caching=2000")
         opts.add("--avcodec-threads=4")
         opts.add("--avcodec-fast")
-        // Dejar que VLC seleccione el decodificador de hardware compatible.
+        // LibVLC se reserva para la emisión a dispositivos; la decodificación local usa libmpv.
         // En modo software se desactiva explícitamente la aceleración.
         if (!isHw) {
             opts.add("--avcodec-hw=none")
         }
 
-        libVLC = libmpv(this, opts)
+        libVLC = LibVLC(this, opts)
         mediaPlayer = MediaPlayer(this, libVLC, isHw)
 
         mediaPlayer?.setEventListener { ev ->
@@ -2302,7 +2302,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 val activeVlc = libVLC ?: throw IllegalStateException("El subsistema de emisión no está disponible")
                 // Android content:// URIs must be opened through ContentResolver.
-                // Pass the resulting descriptor to libmpv and keep it alive during playback.
+                // libmpv abre el content:// URI directamente mediante FFmpeg; el descriptor se conserva solo para diagnóstico.
                 val preparedMedia = if (uri.scheme == "content") {
                     afd = contentResolver.openAssetFileDescriptor(uri, "r")
                         ?: throw IllegalStateException("Android no pudo abrir el descriptor del vídeo")
@@ -2312,7 +2312,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 media = preparedMedia
                 preparedMedia.addOption(":file-caching=2000")
-                val inputMode = if (uri.scheme == "content") "AssetFileDescriptor" else "URI directa"
+                val inputMode = if (uri.scheme == "content") "content:// directo (FFmpeg)" else "URI directa"
                 val descriptorInfo = afd?.let { descriptor ->
                     val statSize = runCatching { descriptor.parcelFileDescriptor.statSize }.getOrDefault(-1L)
                     "AFD startOffset: ${descriptor.startOffset} bytes\nAFD length: ${descriptor.length} bytes\nPFD statSize: $statSize bytes"
