@@ -3246,6 +3246,7 @@ class MainActivity : AppCompatActivity() {
             val duration = runCatching { player.length.coerceAtLeast(0L) }.getOrDefault(0L)
             val percent = runCatching { player.position.coerceIn(0f, 1f) * 100f }.getOrNull()
             val video = runCatching { player.videoTracks }.getOrNull().orEmpty()
+            val videoFps = currentVideoFpsLabel()
             val audio = runCatching { player.audioTracks }.getOrNull().orEmpty()
             val subs = runCatching { player.spuTracks }.getOrNull().orEmpty()
             val audioId = runCatching { player.audioTrack }.getOrDefault(-1)
@@ -3256,7 +3257,8 @@ class MainActivity : AppCompatActivity() {
                 append("Archivo: ").append(getDisplayName(uri)).append("\n")
                 append("Tiempo: ").append(formatTime(elapsed)).append(" / ").append(if (duration > 0L) formatTime(duration) else "N/D").append("\n")
                 append("Progreso: ").append(percent?.let { String.format(Locale.US, "%.1f%%", it) } ?: "N/D").append("\n")
-                append("Velocidad: ").append(runCatching { String.format(Locale.US, "%.2f×", player.rate) }.getOrDefault("N/D")).append("\n\n")
+                append("Velocidad: ").append(runCatching { String.format(Locale.US, "%.2f×", player.rate) }.getOrDefault("N/D")).append("\n")
+                append("FPS reales del vídeo: ").append(videoFps).append("\n\n")
                 append("MOTOR Y PISTAS\nMotor: LibVLC 3.7.7\n")
                 append("Decodificación solicitada: ").append(if (isHw) "Hardware" else "Software").append("\n")
                 append("Vídeo: ").append(video.size).append(" pistas").append("\n")
@@ -3264,8 +3266,11 @@ class MainActivity : AppCompatActivity() {
                 audio.firstOrNull { it.id == audioId }?.name?.let { append(" · ").append(it) }
                 append("\nSubtítulos: ").append(subs.size).append(" pistas")
                 subs.firstOrNull { it.id == subId }?.name?.let { append(" · ").append(it) }
-                append("\nPantalla: ").append(displayRefreshRateLabel()).append("\n\n")
-                append("CONTADORES DEL DECODIFICADOR\nFPS instantáneos, bitrate de salida, frames perdidos y uso CPU/GPU: N/D. La API Android de LibVLC integrada no expone estos contadores de forma fiable.")
+                append("\n\nCONTADORES DEL DECODIFICADOR\n")
+                append("FPS de vídeo mostrados (medición LibVLC): ").append(videoFps).append("\n")
+                append("Fotogramas mostrados: ").append(runCatching { player.media?.stats?.displayedPictures?.toString() }.getOrNull() ?: "N/D").append("\n")
+                append("Fotogramas perdidos: ").append(runCatching { player.media?.stats?.lostPictures?.toString() }.getOrNull() ?: "N/D").append("\n")
+                append("Bitrate de salida y uso CPU/GPU: N/D si el motor no los expone.")
             }
         }
         val ticker = object : Runnable {
@@ -3431,9 +3436,8 @@ private fun showOsd(msg: String) {
         val decoder = if (isHw) "HW" else "SW"
         btnHwSw.text = decoder
         btnHwSw.setTextColor(0xFFB8B8B8.toInt())
-        val appValue = if (appFps > 0f) String.format(Locale.US, "%.1f", appFps) else "N/D"
-        val videoValue = currentVideoFpsLabel()
-        txtDecoderInfo.text = "$decoder  |  APP $appValue FPS  |  VIDEO $videoValue FPS"
+        val appValue = if (appFps > 0f) String.format(Locale.US, "%.1f FPS", appFps) else "N/D FPS"
+        txtDecoderInfo.text = appValue
     }
 
     private fun formatTime(ms: Long): String {
