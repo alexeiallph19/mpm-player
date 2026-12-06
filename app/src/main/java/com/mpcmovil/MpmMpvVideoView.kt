@@ -21,6 +21,7 @@ class MpmMpvVideoView(
         option("vo", "gpu")
         option("hwdec", if (hardwareDecoding) "mediacodec-copy" else "no")
         option("profile", "fast")
+        option("volume-max", "200")
         option("video-sync", "audio")
         option("interpolation", "no")
         option("cache", "yes")
