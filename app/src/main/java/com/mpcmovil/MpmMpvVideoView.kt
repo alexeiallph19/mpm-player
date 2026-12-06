@@ -1,0 +1,83 @@
+package com.mpcmovil
+
+import android.content.Context
+import android.net.Uri
+import android.util.AttributeSet
+import is.xyz.mpv.BaseMPVView
+import is.xyz.mpv.MPVLib
+
+/**
+ * MPM Player's libmpv video surface.
+ *
+ * Playback policy is intentionally conservative: use Android MediaCodec through
+ * libmpv's copy path, preserve the source frame cadence, and do not enable
+ * frame interpolation by default.
+ */
+class MpmMpvVideoView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null
+) : BaseMPVView(context, attrs) {
+
+    override fun initOptions() {
+        option("vo", "gpu")
+        option("hwdec", "mediacodec-copy")
+        option("profile", "fast")
+        option("video-sync", "audio")
+        option("interpolation", "no")
+        option("cache", "yes")
+        option("cache-secs", "30")
+        option("demuxer-max-bytes", "64MiB")
+        option("demuxer-max-back-bytes", "32MiB")
+        option("sub-auto", "fuzzy")
+        option("audio-file-auto", "fuzzy")
+        option("alang", "es,spa,en")
+        option("slang", "es,spa,en")
+        option("scale", "ewa_lanczos")
+        option("cscale", "ewa_lanczos")
+        option("dscale", "mitchell")
+        option("correct-downscaling", "yes")
+        option("osd-level", "0")
+        option("osd-bar", "no")
+        option("input-default-bindings", "no")
+        option("input-vo-keyboard", "no")
+    }
+
+    override fun postInitOptions() = Unit
+
+    override fun observeProperties() {
+        MPVLib.observeProperty("time-pos", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
+        MPVLib.observeProperty("duration", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
+        MPVLib.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
+        MPVLib.observeProperty("volume", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
+        MPVLib.observeProperty("speed", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
+        MPVLib.observeProperty("aid", MPVLib.MpvFormat.MPV_FORMAT_INT64)
+        MPVLib.observeProperty("sid", MPVLib.MpvFormat.MPV_FORMAT_INT64)
+        MPVLib.observeProperty("track-list/count", MPVLib.MpvFormat.MPV_FORMAT_INT64)
+        MPVLib.observeProperty("hwdec-current", MPVLib.MpvFormat.MPV_FORMAT_STRING)
+        MPVLib.observeProperty("video-params/fps", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
+        MPVLib.observeProperty("container-fps", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
+        MPVLib.observeProperty("paused-for-cache", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
+        MPVLib.observeProperty("cache-buffering-state", MPVLib.MpvFormat.MPV_FORMAT_INT64)
+    }
+
+    fun loadUri(uri: Uri) {
+        MPVLib.command(arrayOf("loadfile", uri.toString(), "replace"))
+    }
+
+    fun seekTo(milliseconds: Long) {
+        MPVLib.command(arrayOf("seek", (milliseconds.coerceAtLeast(0L) / 1000.0).toString(), "absolute", "exact"))
+    }
+
+    fun setPaused(paused: Boolean) {
+        MPVLib.setPropertyBoolean("pause", paused)
+    }
+
+    fun isPaused(): Boolean = MPVLib.getPropertyBoolean("pause") ?: true
+
+    private fun option(name: String, value: String) {
+        val result = MPVLib.setOptionString(name, value)
+        if (result < 0) {
+            android.util.Log.w("MPM_MPV", "No se pudo configurar $name=$value (código $result)")
+        }
+    }
+}
