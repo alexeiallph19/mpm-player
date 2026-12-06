@@ -27,13 +27,13 @@ La interfaz y la integración en MPM Player han sido adaptadas; MPM Player no es
 - La integración del motor nativo se compilará desde las fuentes fijadas; no se distribuyen binarios descargados de terceros sin trazabilidad.
 ## Bibliotecas nativas de reproducción
 
-La compilación fija mpv-android en `1d3d90ab7c4f5f2e8939f90855b0ba56722851e3` y construye las bibliotecas desde sus fuentes. El script de MPM cambia la opción de FFmpeg `--enable-{gpl,version3}` por `--enable-gpl`, sin activar los componentes GPLv3 de FFmpeg. La configuración resultante usa mpv y FFmpeg bajo GPL-2.0-or-later.
+La compilación fija mpv-android en `1d3d90ab7c4f5f2e8939f90855b0ba56722851e3` y construye las bibliotecas desde sus fuentes. El script de MPM conserva la configuración upstream de FFmpeg `--enable-{gpl,version3}`. Mbed TLS 3 requiere `--enable-version3`; por eso el conjunto de bibliotecas nativas y el APK se distribuyen bajo GPL-3.0-or-later. El código fuente del proyecto sigue siendo GPL-2.0-or-later, cuya cláusula `or later` permite esa distribución.
 
 Componentes nativos y licencias declaradas por sus proyectos upstream:
 
 - libmpv: GPL-2.0-or-later.
-- FFmpeg: GPL-2.0-or-later para esta configuración (sin `--enable-version3`).
-- Mbed TLS: Apache-2.0 o GPL-2.0-or-later.
+- FFmpeg: GPL-3.0-or-later para esta configuración (`--enable-gpl` + `--enable-version3`).
+- Mbed TLS 3: Apache-2.0.
 - dav1d: BSD-2-Clause.
 - libxml2: MIT.
 - fontconfig: HPND.
@@ -47,6 +47,6 @@ Componentes nativos y licencias declaradas por sus proyectos upstream:
 - curl: MIT.
 - Kotlin standard library, AndroidX y Material Components: Apache-2.0.
 
-Los textos de licencia de las fuentes nativas descargadas se copian automáticamente a `app/src/main/assets/licenses/native/` durante la compilación. El texto MIT de los puentes Kotlin de mpv-android se incluye por separado en `licenses/MPV-ANDROID-MIT.txt`. El proyecto MPM continúa identificado como GPL-2.0-or-later; la cláusula “or later” permite la distribución bajo GPL-3.0-or-later cuando una combinación de dependencias lo requiera.
+Los textos de licencia de las fuentes nativas descargadas se copian automáticamente a `app/src/main/assets/licenses/native/` durante la compilación. El texto MIT de los puentes Kotlin de mpv-android se incluye por separado en `licenses/MPV-ANDROID-MIT.txt`. El código fuente MPM continúa identificado como GPL-2.0-or-later. El paquete binario que incluye FFmpeg/Mbed TLS 3 se distribuye bajo GPL-3.0-or-later; ambos textos se incluyen en la aplicación.
 
 MPC-HC y MPC-QT son referencias funcionales y visuales; no se incorporan archivos de código fuente de esos proyectos en esta integración.
