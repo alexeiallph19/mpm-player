@@ -75,7 +75,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnHwSw: Button
     private lateinit var btnSpeed: Button
 
-    private var libVLC: libmpv? = null
+    private var libVLC: LibVLC? = null
     private var mediaPlayer: MediaPlayer? = null
     private var currentUri: Uri? = null
     private val playlist = mutableListOf<Uri>()
@@ -965,7 +965,7 @@ class MainActivity : AppCompatActivity() {
                     setTypeface(null, android.graphics.Typeface.BOLD)
                 })
                 labels.addView(TextView(this@MainActivity).apply {
-                    text = "Reproducción remota mediante libmpv"
+                    text = "Emisión a dispositivos compatibles"
                     textSize = 11f
                     setTextColor(0xFFB0B0B0.toInt())
                 })
@@ -1548,7 +1548,7 @@ class MainActivity : AppCompatActivity() {
         val state = if (shouldShow) View.VISIBLE else View.GONE
         topBar.visibility = state
         bottomBar.visibility = state
-        // VLC mantiene el control principal en la fila inferior, no como botón flotante duplicado.
+        // MPM mantiene el control principal en la fila inferior, sin botones flotantes duplicados.
         centerControls.visibility = View.GONE
         val narrowPortrait = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE &&
             resources.displayMetrics.widthPixels / resources.displayMetrics.density < 390f
@@ -2237,7 +2237,7 @@ class MainActivity : AppCompatActivity() {
                     txtStatus.text = "El subsistema de emisión no está disponible"
                     return@post
                 }
-                if (!viewsAttached || !player.getVLCVout().areViewsAttached()) {
+                if (!viewsAttached || !player.getVideoOut().areViewsAttached()) {
                     try {
                         Log.e("MPM_PLAY_TRACE", "before attachViews subtitles=true textureView=false")
                         player.attachViews(videoLayout, null, true, false)
@@ -2280,9 +2280,9 @@ class MainActivity : AppCompatActivity() {
             var afd: AssetFileDescriptor? = null
             var media: Media? = null
             try {
-                // Stopping a previous native VLC session can block; never do it on Android's UI thread.
+                // Stopping a previous native playback session can block; never do it on Android's UI thread.
                 try { mediaPlayer?.stop() } catch (stopError: Exception) {
-                    Log.w("MPM_PLAYER", "No se pudo detener la sesión anterior de VLC", stopError)
+                    Log.w("MPM_PLAYER", "No se pudo detener la sesión anterior", stopError)
                 }
                 releaseCurrentAssetDescriptor()
                 var displayName = "desconocido"
@@ -2300,13 +2300,12 @@ class MainActivity : AppCompatActivity() {
                 } catch (queryError: Exception) {
                     Log.w("MPM_PLAYER", "No se pudieron consultar los metadatos del archivo", queryError)
                 }
-                val activeVlc = libVLC ?: throw IllegalStateException("El subsistema de emisión no está disponible")
                 // Android content:// URIs must be opened through ContentResolver.
                 // libmpv abre el content:// URI directamente mediante FFmpeg; el descriptor se conserva solo para diagnóstico.
                 val preparedMedia = if (uri.scheme == "content") {
                     afd = contentResolver.openAssetFileDescriptor(uri, "r")
                         ?: throw IllegalStateException("Android no pudo abrir el descriptor del vídeo")
-                    Media(activeVlc, uri)
+                    Media(uri)
                 } else {
                     Media(activeVlc, uri)
                 }
@@ -2346,7 +2345,7 @@ class MainActivity : AppCompatActivity() {
                             val audioTracks = runCatching { activePlayer?.audioTracks?.size ?: 0 }.getOrDefault(-1)
                             val mediaState = runCatching { activeMedia?.state?.toString() ?: "null" }.getOrDefault("no disponible")
                             val seekable = runCatching { activePlayer?.isSeekable?.toString() ?: "null" }.getOrDefault("no disponible")
-                            val attached = runCatching { activePlayer?.getVLCVout()?.areViewsAttached()?.toString() ?: "null" }.getOrDefault("no disponible")
+                            val attached = runCatching { activePlayer?.getVideoOut()?.areViewsAttached()?.toString() ?: "null" }.getOrDefault("no disponible")
                             return "[$stage] play()=$playResult, isPlaying=${activePlayer?.isPlaying}, mediaState=$mediaState, length=${activePlayer?.length}, time=${activePlayer?.time}, seekable=$seekable, videoTracks=$videoTracks, audioTracks=$audioTracks, viewsAttached=$attached, videoLayout=${videoLayout.width}x${videoLayout.height}, laidOut=${videoLayout.isLaidOut}"
                         }
                         Log.e("MPM_PLAY_TRACE", runtimeSnapshot("inmediato").also { runtimeSnapshots.add(it) })
@@ -2656,9 +2655,9 @@ class MainActivity : AppCompatActivity() {
                     subtitleFile.outputStream().use { output -> input.copyTo(output) }
                 } ?: throw IllegalStateException("No se pudo leer el subtítulo")
                 runOnUiThread {
-                    val added = mediaPlayer?.addSlave(0, Uri.fromFile(subtitleFile), true) ?: false // 0 = libvlc_media_slave_type_subtitle
+                    val added = mediaPlayer?.addSlave(0, Uri.fromFile(subtitleFile), true) ?: false // subtítulo externo
                     if (added) showOsd("Subtítulo cargado: $displayName")
-                    else Toast.makeText(this, "VLC no pudo cargar este subtítulo", Toast.LENGTH_LONG).show()
+                    else Toast.makeText(this, "libmpv no pudo cargar este subtítulo", Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 Log.e("MPM_PLAYER", "Error al cargar subtítulo externo", e)
@@ -2718,7 +2717,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // La biblioteca y la reproducción normal conservan las barras del sistema,
-    // como VLC. Solo se ocultan cuando el usuario activa pantalla completa.
+    // como en un reproductor de escritorio. Solo se ocultan en pantalla completa.
     private fun showSystemBars() {
         immersiveMode = false
         WindowCompat.setDecorFitsSystemWindows(window, true)
