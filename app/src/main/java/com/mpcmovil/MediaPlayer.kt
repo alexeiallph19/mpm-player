@@ -22,7 +22,8 @@ import java.util.Locale
  */
 class MediaPlayer(
     private val context: Context,
-    private val libVLC: LibVLC?
+    private val libVLC: LibVLC?,
+    private val hardwareDecodingEnabled: Boolean = true
 ) : MPVLib.EventObserver {
 
     data class PlayerEvent(val type: Int, val timeChanged: Long = 0L)
@@ -89,7 +90,7 @@ class MediaPlayer(
             return
         }
 
-        val view = MpmMpvVideoView(context)
+        val view = MpmMpvVideoView(context, hardwareDecodingEnabled)
         view.setBackgroundColor(android.graphics.Color.BLACK)
         layout.addView(view, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
