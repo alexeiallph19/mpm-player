@@ -60,12 +60,14 @@ class MediaPlayer(
             }
         }
 
-    private val videoOut = object {
+    inner class VideoOut {
         fun areViewsAttached(): Boolean =
             videoView != null && videoView?.parent === videoContainer
     }
 
-    fun getVLCVout(): Any = videoOut
+    private val videoOut = VideoOut()
+
+    fun getVLCVout(): VideoOut = videoOut
 
     fun attachViews(
         layout: FrameLayout,
