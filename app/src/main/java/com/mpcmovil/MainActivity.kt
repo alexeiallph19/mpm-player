@@ -571,7 +571,6 @@ class MainActivity : AppCompatActivity() {
 
 
     private fun applyVideoColorSettings(): Int {
-        if (!nativeColorAdjustLoaded) return -10
         val player = mediaPlayer ?: return -1
         if (player.isReleased) return -2
         val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
@@ -580,30 +579,14 @@ class MainActivity : AppCompatActivity() {
         val hueOffset = prefs.getInt("mpc_color_hue", 0).coerceIn(-180, 180)
         val saturationOffset = prefs.getInt("mpc_color_saturation", 0).coerceIn(-100, 100)
         val enabled = brightnessOffset != 0 || contrastOffset != 0 || hueOffset != 0 || saturationOffset != 0
-        val vlcHue = hueOffset
-        return try {
-            nativeApplyVideoAdjust(
-                player,
-                1f + brightnessOffset / 100f,
-                1f + contrastOffset / 100f,
-                vlcHue.toFloat(),
-                1f + saturationOffset / 100f,
-                enabled
-            )
-        } catch (error: Throwable) {
-            Log.e("MPM_PLAYER", "No se pudo aplicar el ajuste nativo de color", error)
-            -11
-        }
+        return player.setVideoColorAdjust(
+            brightnessOffset,
+            contrastOffset,
+            hueOffset,
+            saturationOffset,
+            enabled
+        )
     }
-
-    private external fun nativeApplyVideoAdjust(
-        player: MediaPlayer,
-        brightness: Float,
-        contrast: Float,
-        hue: Float,
-        saturation: Float,
-        enabled: Boolean
-    ): Int
 
     private fun showVideoColorDialog() {
         val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
@@ -3516,13 +3499,4 @@ private fun showOsd(msg: String) {
         libVLC?.release()
     }
 
-    companion object {
-        private val nativeColorAdjustLoaded: Boolean = try {
-            System.loadLibrary("mpmcolor")
-            true
-        } catch (error: Throwable) {
-            Log.e("MPM_PLAYER", "No se pudo cargar el puente nativo de color", error)
-            false
-        }
-    }
 }
