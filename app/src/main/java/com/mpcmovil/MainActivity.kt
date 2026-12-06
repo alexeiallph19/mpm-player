@@ -2066,7 +2066,7 @@ class MainActivity : AppCompatActivity() {
             opts.add("--avcodec-hw=none")
         }
 
-        libVLC = LibVLC(this, opts)
+        libVLC = runCatching { LibVLC(this, opts) }.onFailure { Log.w("MPM_PLAYER", "La emisión a dispositivos no está disponible", it) }.getOrNull()
         mediaPlayer = MediaPlayer(this, libVLC, isHw)
 
         mediaPlayer?.setEventListener { ev ->
