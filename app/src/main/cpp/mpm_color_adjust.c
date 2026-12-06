@@ -32,7 +32,6 @@ _Static_assert(offsetof(vlcjni_object_layout, u) == sizeof(void *),
                "Unexpected LibVLC JNI object layout");
 
 typedef void (*set_adjust_int_fn)(void *, unsigned, int);
-typedef int (*get_adjust_int_fn)(void *, unsigned);
 typedef void (*set_adjust_float_fn)(void *, unsigned, float);
 typedef float (*get_adjust_float_fn)(void *, unsigned);
 
@@ -75,15 +74,12 @@ Java_com_mpcmovil_MainActivity_nativeApplyVideoAdjust(
 
     set_adjust_int_fn set_int =
             (set_adjust_int_fn) dlsym(libvlc, "libvlc_video_set_adjust_int");
-    get_adjust_int_fn get_int =
-            (get_adjust_int_fn) dlsym(libvlc, "libvlc_video_get_adjust_int");
     set_adjust_float_fn set_float =
             (set_adjust_float_fn) dlsym(libvlc, "libvlc_video_set_adjust_float");
     get_adjust_float_fn get_float =
             (get_adjust_float_fn) dlsym(libvlc, "libvlc_video_get_adjust_float");
 
-    if (set_int == NULL || get_int == NULL ||
-        set_float == NULL || get_float == NULL) {
+    if (set_int == NULL || set_float == NULL || get_float == NULL) {
         LOGE("LibVLC adjust API symbols are missing");
         dlclose(libvlc);
         return -8;
@@ -101,13 +97,8 @@ Java_com_mpcmovil_MainActivity_nativeApplyVideoAdjust(
         set_int(native_player, 0, 0);
     }
 
-    const int actual_enabled = get_int(native_player, 0);
     int result = 0;
-    if (actual_enabled != (enabled ? 1 : 0)) {
-        LOGE("Adjust filter activation mismatch: requested=%d actual=%d",
-             enabled ? 1 : 0, actual_enabled);
-        result = -9;
-    } else if (enabled) {
+    if (enabled) {
         const float actual_contrast = get_float(native_player, 1);
         const float actual_brightness = get_float(native_player, 2);
         const float actual_hue = get_float(native_player, 3);
