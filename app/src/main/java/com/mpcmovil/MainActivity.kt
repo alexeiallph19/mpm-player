@@ -2241,7 +2241,7 @@ class MainActivity : AppCompatActivity() {
                     try {
                         Log.e("MPM_PLAY_TRACE", "before attachViews subtitles=true textureView=false")
                         player.attachViews(videoLayout, null, true, false)
-                        viewsAttached = player.getVLCVout().areViewsAttached()
+                        viewsAttached = player.getVideoOut().areViewsAttached()
                         Log.e("MPM_PLAY_TRACE", "after attachViews attached=$viewsAttached")
                         if (!viewsAttached) throw IllegalStateException("libmpv no pudo asociar la superficie de vídeo")
                     } catch (attachError: Exception) {
@@ -2307,7 +2307,7 @@ class MainActivity : AppCompatActivity() {
                         ?: throw IllegalStateException("Android no pudo abrir el descriptor del vídeo")
                     Media(uri)
                 } else {
-                    Media(activeVlc, uri)
+                    Media(uri)
                 }
                 media = preparedMedia
                 preparedMedia.addOption(":file-caching=2000")
