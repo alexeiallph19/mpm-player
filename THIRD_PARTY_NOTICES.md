@@ -25,5 +25,28 @@ La interfaz y la integración en MPM Player han sido adaptadas; MPM Player no es
 - Archivos de puente Kotlin incorporados desde ese proyecto: `MPVLib.kt` y `BaseMPVView.kt`.
 - Licencia de esos archivos: MIT. Texto completo en `LICENSES/MPV-ANDROID-MIT.txt` y en los assets de la aplicación.
 - La integración del motor nativo se compilará desde las fuentes fijadas; no se distribuyen binarios descargados de terceros sin trazabilidad.
+## Bibliotecas nativas de reproducción
 
-El código de mpv y las bibliotecas nativas conservan sus licencias respectivas. El script de compilación de MPM elimina la opción FFmpeg `--enable-version3` del script upstream y mantiene `--enable-gpl`, para evitar activar componentes GPLv3 en esta combinación. Esta configuración debe volver a auditarse si cambian la revisión de mpv-android, FFmpeg o sus opciones de compilación.
+La compilación fija mpv-android en `1d3d90ab7c4f5f2e8939f90855b0ba56722851e3` y construye las bibliotecas desde sus fuentes. El script de MPM cambia la opción de FFmpeg `--enable-{gpl,version3}` por `--enable-gpl`, sin activar los componentes GPLv3 de FFmpeg. La configuración resultante usa mpv y FFmpeg bajo GPL-2.0-or-later.
+
+Componentes nativos y licencias declaradas por sus proyectos upstream:
+
+- libmpv: GPL-2.0-or-later.
+- FFmpeg: GPL-2.0-or-later para esta configuración (sin `--enable-version3`).
+- Mbed TLS: Apache-2.0 o GPL-2.0-or-later.
+- dav1d: BSD-2-Clause.
+- libxml2: MIT.
+- fontconfig: HPND.
+- FreeType: FTL o GPL-2.0-or-later.
+- FriBidi: LGPL-2.1-or-later.
+- HarfBuzz: MIT.
+- libunibreak: Zlib.
+- libass: ISC.
+- Lua: MIT.
+- libplacebo: LGPL-2.1-or-later.
+- curl: MIT.
+- Kotlin standard library, AndroidX y Material Components: Apache-2.0.
+
+Los textos de licencia de las fuentes nativas descargadas se copian automáticamente a `app/src/main/assets/licenses/native/` durante la compilación. El texto MIT de los puentes Kotlin de mpv-android se incluye por separado en `licenses/MPV-ANDROID-MIT.txt`. El proyecto MPM continúa identificado como GPL-2.0-or-later; la cláusula “or later” permite la distribución bajo GPL-3.0-or-later cuando una combinación de dependencias lo requiera.
+
+MPC-HC y MPC-QT son referencias funcionales y visuales; no se incorporan archivos de código fuente de esos proyectos en esta integración.
