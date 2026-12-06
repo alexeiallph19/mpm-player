@@ -2283,17 +2283,14 @@ class MainActivity : AppCompatActivity() {
                 } catch (queryError: Exception) {
                     Log.w("MPM_PLAYER", "No se pudieron consultar los metadatos del archivo", queryError)
                 }
-                // Android content:// URIs must be opened through ContentResolver.
-                // libmpv abre el content:// URI directamente mediante FFmpeg; el descriptor se conserva solo para diagnóstico.
-                val preparedMedia = if (uri.scheme == "content") {
-                    afd = contentResolver.openAssetFileDescriptor(uri, "r")
-                        ?: throw IllegalStateException("Android no pudo abrir el descriptor del vídeo")
-                    Media(uri)
-                } else {
-                    Media(uri)
+                // libmpv recibe el URI original; el descriptor es opcional y solo se conserva para diagnóstico.
+                if (uri.scheme == "content") {
+                    afd = runCatching { contentResolver.openAssetFileDescriptor(uri, "r") }
+                        .onFailure { Log.w("MPM_PLAYER", "No se pudo abrir un descriptor auxiliar; se intentará el URI directo", it) }
+                        .getOrNull()
                 }
+                val preparedMedia = Media(uri)
                 media = preparedMedia
-                preparedMedia.addOption(":file-caching=2000")
                 val inputMode = if (uri.scheme == "content") "content:// directo (FFmpeg)" else "URI directa"
                 val descriptorInfo = afd?.let { descriptor ->
                     val statSize = runCatching { descriptor.parcelFileDescriptor.statSize }.getOrDefault(-1L)
