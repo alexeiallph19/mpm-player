@@ -50,6 +50,7 @@ class MediaPlayer(
     private var mediaValue: Media? = null
     private var rendererPlayer: VlcMediaPlayer? = null
     private var pausedBeforeCast = false
+    private var released = false
 
     val media: Media?
         get() = mediaValue
@@ -70,12 +71,18 @@ class MediaPlayer(
 
     fun getVideoOut(): VideoOut = videoOut
 
+    val isReleased: Boolean get() = released
+
+    val position: Float
+        get() = rendererPlayer?.position ?: if (length > 0L) (time.toFloat() / length.toFloat()).coerceIn(0f, 1f) else 0f
+
     fun attachViews(
         layout: FrameLayout,
         @Suppress("UNUSED_PARAMETER") subtitleView: View?,
         @Suppress("UNUSED_PARAMETER") subtitles: Boolean,
         @Suppress("UNUSED_PARAMETER") useTextureView: Boolean
     ) {
+        released = false
         if (videoView != null) {
             if (videoView?.parent !== layout) {
                 (videoView?.parent as? FrameLayout)?.removeView(videoView)
@@ -252,38 +259,81 @@ class MediaPlayer(
         stop()
         detachViews()
         listener = null
+        released = true
     }
 
-    fun setRenderer(renderer: RendererItem?) {
+    fun setRenderer(renderer: RendererItem?): Int {
+        if (released) return -3
         if (renderer == null) {
-            val cast = rendererPlayer ?: return
+            val cast = rendererPlayer ?: return 0
             runCatching { cast.stop() }
             runCatching { cast.setRenderer(null) }
             runCatching { cast.release() }
             rendererPlayer = null
             if (fileLoaded && !pausedBeforeCast) videoView?.setPaused(false)
-            return
+            return 0
         }
 
-        val source = mediaValue?.uri ?: return
-        val vlc = libVLC ?: return
-        runCatching {
+        val source = mediaValue?.uri ?: return -1
+        val vlc = libVLC ?: return -2
+        return try {
             pausedBeforeCast = !isPlaying
             videoView?.setPaused(true)
             val cast = VlcMediaPlayer(vlc)
-            cast.setRenderer(renderer)
+            val rendererResult = cast.setRenderer(renderer)
+            if (rendererResult != 0) {
+                cast.release()
+                return rendererResult
+            }
             val castMedia = VlcMedia(vlc, source)
             cast.media = castMedia
             castMedia.release()
             rendererPlayer = cast
             setEventListener(listener)
-            cast.play()
-        }.onFailure {
-            rendererPlayer?.let { runCatching { it.release() } }
+            if (!cast.play()) throw IllegalStateException("El dispositivo no aceptó la reproducción")
+            0
+        } catch (error: Throwable) {
+            rendererPlayer?.let {
+                runCatching { it.stop() }
+                runCatching { it.release() }
+            }
             rendererPlayer = null
-            videoView?.setPaused(false)
-            emit(Event.EncounteredError)
+            videoView?.setPaused(!pausedBeforeCast)
+            android.util.Log.w("MPM_PLAYER", "No se pudo iniciar la emisión", error)
+            -4
         }
+    }
+
+    fun setSpuScale(scale: Float): Boolean {
+        if (released) return false
+        val cast = rendererPlayer
+        return if (cast != null) {
+            runCatching { cast.setSpuScale(scale); true }.getOrDefault(false)
+        } else {
+            runCatching {
+                MPVLib.setPropertyDouble("sub-scale", scale.coerceIn(0.1f, 10f).toDouble())
+                true
+            }.getOrDefault(false)
+        }
+    }
+
+    fun setVideoColorAdjust(
+        brightness: Int,
+        contrast: Int,
+        hueDegrees: Int,
+        saturation: Int,
+        enabled: Boolean
+    ): Int {
+        if (released) return -2
+        if (rendererPlayer != null) return -3
+        return runCatching {
+            val active = if (enabled) 1 else 0
+            MPVLib.setPropertyInt("brightness", if (active == 1) brightness.coerceIn(-100, 100) else 0)
+            MPVLib.setPropertyInt("contrast", if (active == 1) contrast.coerceIn(-100, 100) else 0)
+            MPVLib.setPropertyInt("hue", if (active == 1) (hueDegrees.coerceIn(-180, 180) * 100 / 180) else 0)
+            MPVLib.setPropertyInt("saturation", if (active == 1) saturation.coerceIn(-100, 100) else 0)
+            0
+        }.getOrElse { -1 }
     }
 
     fun getSpuDelay(): Long {
