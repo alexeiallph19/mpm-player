@@ -68,7 +68,7 @@ class MediaPlayer(
 
     private val videoOut = VideoOut()
 
-    fun getVLCVout(): VideoOut = videoOut
+    fun getVideoOut(): VideoOut = videoOut
 
     fun attachViews(
         layout: FrameLayout,
