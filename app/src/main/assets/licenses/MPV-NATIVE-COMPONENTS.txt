@@ -3,8 +3,8 @@ Bibliotecas nativas incluidas en MPM Player
 mpv-android source revision: 1d3d90ab7c4f5f2e8939f90855b0ba56722851e3
 
 - libmpv: GPL-2.0-or-later
-- FFmpeg: GPL-2.0-or-later (build uses --enable-gpl without --enable-version3)
-- Mbed TLS: Apache-2.0 or GPL-2.0-or-later
+- FFmpeg: GPL-3.0-or-later (build uses --enable-gpl and --enable-version3)
+- Mbed TLS 3: Apache-2.0
 - dav1d: BSD-2-Clause
 - libxml2: MIT
 - fontconfig: HPND
@@ -17,4 +17,4 @@ mpv-android source revision: 1d3d90ab7c4f5f2e8939f90855b0ba56722851e3
 - libplacebo: LGPL-2.1-or-later
 - curl: MIT
 
-The exact license texts for the downloaded native source dependencies are copied into this folder during the native build. The MPV-Android Kotlin bridge has a separate MIT license file.
+The native binary bundle is distributed under GPL-3.0-or-later because FFmpeg is built with GPL and version3 options and uses Mbed TLS 3. The MPM source remains GPL-2.0-or-later. The exact license texts for downloaded native source dependencies are copied into this folder during the native build. The MPV-Android Kotlin bridge has a separate MIT license file.
