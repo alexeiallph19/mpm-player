@@ -39,6 +39,12 @@ fi
 if [[ ! -f prefix/arm64/lib/libmpv.so ]]; then
   ./buildall.sh --arch arm64 mpv
 fi
+if [[ ! -f prefix/x86/lib/libmpv.so ]]; then
+  ./buildall.sh --arch x86 mpv
+fi
+if [[ ! -f prefix/x86_64/lib/libmpv.so ]]; then
+  ./buildall.sh --arch x86_64 mpv
+fi
 
 cd "$MPV_DIR"
 NDK="$MPV_DIR/buildscripts/sdk/android-ndk-r30/ndk-build"
@@ -49,9 +55,11 @@ fi
 
 PREFIX32="$MPV_DIR/buildscripts/prefix/armv7l" \
 PREFIX64="$MPV_DIR/buildscripts/prefix/arm64" \
+PREFIX_X86="$MPV_DIR/buildscripts/prefix/x86" \
+PREFIX_X64="$MPV_DIR/buildscripts/prefix/x86_64" \
 "$NDK" -C app/src/main -j"$JOBS"
 
-for ABI in armeabi-v7a arm64-v8a; do
+for ABI in armeabi-v7a arm64-v8a x86 x86_64; do
   SOURCE="$MPV_DIR/app/src/main/libs/$ABI"
   DEST="$ROOT_DIR/app/src/main/jniLibs/$ABI"
   if [[ ! -d "$SOURCE" || ! -f "$SOURCE/libplayer.so" || ! -f "$SOURCE/libmpv.so" ]]; then
@@ -62,4 +70,4 @@ for ABI in armeabi-v7a arm64-v8a; do
   cp -a "$SOURCE/." "$DEST/"
 done
 
-echo "libmpv native libraries are ready for armeabi-v7a and arm64-v8a."
+echo "libmpv native libraries are ready for armeabi-v7a, arm64-v8a, x86 and x86_64."
