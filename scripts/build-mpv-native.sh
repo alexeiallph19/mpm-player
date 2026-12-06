@@ -35,6 +35,7 @@ fi
 # Package the actual license texts from every downloaded native dependency.
 LICENSE_SOURCE="$MPV_DIR/buildscripts/deps"
 LICENSE_DEST="$ROOT_DIR/app/src/main/assets/licenses/native"
+rm -rf "$LICENSE_DEST"
 mkdir -p "$LICENSE_DEST"
 if [[ ! -d "$LICENSE_SOURCE" ]]; then
   echo "ERROR: native dependency sources were not downloaded." >&2
