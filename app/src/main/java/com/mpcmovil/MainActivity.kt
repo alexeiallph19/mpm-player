@@ -551,6 +551,42 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { Log.w("MPM_PLAYER", "No se pudo aplicar $methodName", e); false }
     }
 
+
+    private fun applyVideoColorSettings(): Int {
+        if (!nativeColorAdjustLoaded) return -10
+        val player = mediaPlayer ?: return -1
+        if (player.isReleased) return -2
+        val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
+        val brightnessOffset = prefs.getInt("mpc_color_brightness", 0).coerceIn(-100, 100)
+        val contrastOffset = prefs.getInt("mpc_color_contrast", 0).coerceIn(-100, 100)
+        val hueOffset = prefs.getInt("mpc_color_hue", 0).coerceIn(-180, 180)
+        val saturationOffset = prefs.getInt("mpc_color_saturation", 0).coerceIn(-100, 100)
+        val enabled = brightnessOffset != 0 || contrastOffset != 0 || hueOffset != 0 || saturationOffset != 0
+        val vlcHue = if (hueOffset < 0) hueOffset + 360 else hueOffset
+        return try {
+            nativeApplyVideoAdjust(
+                player,
+                1f + brightnessOffset / 100f,
+                1f + contrastOffset / 100f,
+                vlcHue.toFloat(),
+                1f + saturationOffset / 100f,
+                enabled
+            )
+        } catch (error: Throwable) {
+            Log.e("MPM_PLAYER", "No se pudo aplicar el ajuste nativo de color", error)
+            -11
+        }
+    }
+
+    private external fun nativeApplyVideoAdjust(
+        player: MediaPlayer,
+        brightness: Float,
+        contrast: Float,
+        hue: Float,
+        saturation: Float,
+        enabled: Boolean
+    ): Int
+
     private fun showVideoColorDialog() {
         val prefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
         // MPC-HC ColorControlsDlg: Brightness, Contrast, Hue and Saturation.
@@ -631,15 +667,18 @@ class MainActivity : AppCompatActivity() {
                 keys.forEachIndexed { index, key -> putInt(key, values[index]) }
             }.apply()
             val uri = currentUri
-            if (uri != null) {
-                val position = mediaPlayer?.time ?: 0L
-                play(uri, position)
+            if (uri == null) {
+                Toast.makeText(this, "Ajustes guardados para el próximo vídeo", Toast.LENGTH_SHORT).show()
+            } else if (isPreparingPlayback) {
+                Toast.makeText(this, "Los ajustes se aplicarán al iniciar el vídeo", Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(
-                    this,
-                    "Ajustes guardados para el próximo vídeo",
-                    Toast.LENGTH_SHORT
-                ).show()
+                val result = applyVideoColorSettings()
+                if (result == 0) {
+                    showOsd(if (reset) "Color restablecido" else "Ajustes de color aplicados")
+                } else {
+                    Log.w("MPM_PLAYER", "El puente de color devolvió el código $result")
+                    Toast.makeText(this, "No se pudieron aplicar los ajustes de color (código $result)", Toast.LENGTH_LONG).show()
+                }
             }
         }
 
@@ -2259,18 +2298,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 media = preparedMedia
                 preparedMedia.addOption(":file-caching=2000")
-                val colorPrefs = getSharedPreferences("mpm_player", MODE_PRIVATE)
-                val brightnessOffset = colorPrefs.getInt("mpc_color_brightness", 0).coerceIn(-100, 100)
-                val contrastOffset = colorPrefs.getInt("mpc_color_contrast", 0).coerceIn(-100, 100)
-                val hue = colorPrefs.getInt("mpc_color_hue", 0).coerceIn(-180, 180)
-                val saturationOffset = colorPrefs.getInt("mpc_color_saturation", 0).coerceIn(-100, 100)
-                if (brightnessOffset != 0 || contrastOffset != 0 || hue != 0 || saturationOffset != 0) {
-                    preparedMedia.addOption(":video-filter=adjust")
-                    preparedMedia.addOption(":brightness=${1f + brightnessOffset / 100f}")
-                    preparedMedia.addOption(":contrast=${1f + contrastOffset / 100f}")
-                    preparedMedia.addOption(":hue=$hue")
-                    preparedMedia.addOption(":saturation=${1f + saturationOffset / 100f}")
-                }
                 val inputMode = if (uri.scheme == "content") "AssetFileDescriptor" else "URI directa"
                 val descriptorInfo = afd?.let { descriptor ->
                     val statSize = runCatching { descriptor.parcelFileDescriptor.statSize }.getOrDefault(-1L)
@@ -2293,6 +2320,10 @@ class MainActivity : AppCompatActivity() {
                         player.media = preparedMedia
                         preparedMedia.release()
                         val playResult = player.play()
+                        val colorResult = applyVideoColorSettings()
+                        if (colorResult != 0) {
+                            Log.w("MPM_PLAYER", "No se pudieron aplicar los ajustes de color al iniciar: $colorResult")
+                        }
                         val runtimeSnapshots = mutableListOf<String>()
                         fun runtimeSnapshot(stage: String): String {
                             val activePlayer = mediaPlayer
@@ -3364,5 +3395,15 @@ private fun showOsd(msg: String) {
         mediaPlayer?.release()
         releaseCurrentAssetDescriptor()
         libVLC?.release()
+    }
+
+    companion object {
+        private val nativeColorAdjustLoaded: Boolean = try {
+            System.loadLibrary("mpmcolor")
+            true
+        } catch (error: Throwable) {
+            Log.e("MPM_PLAYER", "No se pudo cargar el puente nativo de color", error)
+            false
+        }
     }
 }

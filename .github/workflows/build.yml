@@ -21,6 +21,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Preparar NDK y CMake para el puente nativo
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::No se encontró sdkmanager en $SDK_ROOT"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install "ndk;27.2.12479018" "cmake;3.22.1"
+
       - name: Configurar Gradle 9.7.0
         uses: gradle/actions/setup-gradle@v6
         with:
