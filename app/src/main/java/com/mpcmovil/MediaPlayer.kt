@@ -178,7 +178,7 @@ class MediaPlayer(
         }
 
     var audioTrack: Int
-        get() = rendererPlayer?.audioTrack ?: (MPVLib.getPropertyInt("aid") ?: -1)
+        get() = rendererPlayer?.audioTrack ?: (MPVLib.getPropertyString("aid")?.toIntOrNull() ?: MPVLib.getPropertyInt("aid") ?: -1)
         set(value) {
             if (rendererPlayer != null) rendererPlayer?.audioTrack = value
             else if (value >= 0) MPVLib.setPropertyInt("aid", value)
@@ -337,8 +337,13 @@ class MediaPlayer(
     override fun eventProperty(property: String) = Unit
 
     override fun eventProperty(property: String, value: Long) {
-        if (property == "time-pos" && fileLoaded && rendererPlayer == null) {
-            emit(Event.TimeChanged, (value * 1000L).coerceAtLeast(0L))
+        if (rendererPlayer != null || !fileLoaded) return
+        when (property) {
+            "time-pos" -> emit(Event.TimeChanged, (value * 1000L).coerceAtLeast(0L))
+            "cache-buffering-state" -> {
+                if (value < 100L) emit(Event.Buffering)
+                else if (videoView?.isPaused() == false) emit(Event.Playing)
+            }
         }
     }
 
