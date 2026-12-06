@@ -1392,6 +1392,25 @@ class MainActivity : AppCompatActivity() {
                 items += "Controles de color…" to { showVideoColorDialog() }
                 items += "Velocidad…" to { showSpeedMenu() }
                 items += "Modo de reproducción…" to { showPlaybackModeMenu() }
+                items += "Reducir velocidad (0,1×)" to {
+                    mediaPlayer?.let { player -> player.rate = (player.rate - 0.1f).coerceAtLeast(0.25f); showOsd("Velocidad: %.2f×".format(Locale.US, player.rate)) }
+                }
+                items += "Aumentar velocidad (0,1×)" to {
+                    mediaPlayer?.let { player -> player.rate = (player.rate + 0.1f).coerceAtMost(4.0f); showOsd("Velocidad: %.2f×".format(Locale.US, player.rate)) }
+                }
+                items += "Volumen +" to {
+                    mediaPlayer?.let { player -> player.volume = (player.volume + 5).coerceAtMost(200); showOsd("Volumen: ${player.volume}%") }
+                }
+                items += "Volumen -" to {
+                    mediaPlayer?.let { player -> player.volume = (player.volume - 5).coerceAtLeast(0); showOsd("Volumen: ${player.volume}%") }
+                }
+                items += "Silenciar / activar sonido" to {
+                    mediaPlayer?.let { player ->
+                        val muted = player.volume > 0
+                        player.volume = if (muted) 0 else 100
+                        showOsd(if (muted) "Silenciado" else "Sonido activado")
+                    }
+                }
                 items += "Ir a un tiempo…" to { showJumpToTime() }
                 items += "Herramientas A-B…" to { showPlaybackTools() }
                 items += "Sincronización de subtítulos…" to { showSubtitleDelayDialog() }
@@ -1403,11 +1422,33 @@ class MainActivity : AppCompatActivity() {
                 items += "Archivo siguiente" to { playAdjacentFile(1) }
             }
             "Navegar" -> {
+                items += "Ir al inicio" to {
+                    mediaPlayer?.let { player -> player.time = 0L; showOsd("Inicio del vídeo") }
+                }
                 items += "Retroceder 10 segundos" to {
                     mediaPlayer?.let { player -> player.time = (player.time - 10000L).coerceAtLeast(0L) }
                 }
+                items += "Retroceder 30 segundos" to {
+                    mediaPlayer?.let { player -> player.time = (player.time - 30000L).coerceAtLeast(0L) }
+                }
+                items += "Retroceder 1 minuto" to {
+                    mediaPlayer?.let { player -> player.time = (player.time - 60000L).coerceAtLeast(0L) }
+                }
                 items += "Avanzar 10 segundos" to {
                     mediaPlayer?.let { player -> player.time = (player.time + 10000L).coerceAtMost(player.length) }
+                }
+                items += "Avanzar 30 segundos" to {
+                    mediaPlayer?.let { player -> player.time = (player.time + 30000L).coerceAtMost(player.length) }
+                }
+                items += "Avanzar 1 minuto" to {
+                    mediaPlayer?.let { player -> player.time = (player.time + 60000L).coerceAtMost(player.length) }
+                }
+                items += "Ir al final" to {
+                    mediaPlayer?.let { player ->
+                        val end = player.length
+                        if (end > 0L) player.time = (end - 1000L).coerceAtLeast(0L)
+                        showOsd("Final del vídeo")
+                    }
                 }
                 items += "Pistas de audio…" to { showAudioSubsPanel("Audio") }
                 items += "Pistas de subtítulos…" to { showAudioSubsPanel("Subs") }
