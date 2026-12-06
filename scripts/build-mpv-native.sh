@@ -40,7 +40,7 @@ if [[ ! -d "$LICENSE_SOURCE" ]]; then
   echo "ERROR: native dependency sources were not downloaded." >&2
   exit 1
 fi
-find "$LICENSE_SOURCE" -type f \\( -iname 'COPYING*' -o -iname 'LICENSE*' -o -iname 'COPYRIGHT*' -o -iname 'FTL.TXT' \\) -print0 |
+find "$LICENSE_SOURCE" -type f \( -iname 'COPYING*' -o -iname 'LICENSE*' -o -iname 'COPYRIGHT*' -o -iname 'FTL.TXT' \) -print0 |
 while IFS= read -r -d '' FILE; do
   RELATIVE="${FILE#"$LICENSE_SOURCE"/}"
   SAFE_NAME="$(printf '%s' "$RELATIVE" | sed 's#[/ ]#__#g')"
