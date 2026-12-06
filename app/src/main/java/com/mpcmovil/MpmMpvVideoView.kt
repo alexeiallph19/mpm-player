@@ -61,7 +61,11 @@ class MpmMpvVideoView @JvmOverloads constructor(
     }
 
     fun loadUri(uri: Uri) {
-        MPVLib.command(arrayOf("loadfile", uri.toString(), "replace"))
+        if (holder.surface?.isValid == true) {
+            MPVLib.command(arrayOf("loadfile", uri.toString(), "replace"))
+        } else {
+            playFile(uri.toString())
+        }
     }
 
     fun seekTo(milliseconds: Long) {
