@@ -30,6 +30,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.Choreographer
 import android.view.View
 import android.view.WindowManager
 import android.widget.*
@@ -130,6 +131,19 @@ class MainActivity : AppCompatActivity() {
     private var seekIntervalSeconds = 5
     private lateinit var btnScreenshotFloat: ImageButton
     private lateinit var volumeSeekBar: SeekBar
+    // FPS de interfaz medidos por frames completados de la ventana (no Hz nominales).
+    private var appFrameCount = 0
+    private var appFps = 0f
+    private var appFpsWindowStart = 0L
+    private var frameMetricsListener: Window.OnFrameMetricsAvailableListener? = null
+    private val fpsUiRunnable = object : Runnable {
+        override fun run() {
+            if (!isFinishing && !isDestroyed) {
+                updateDecoderUi()
+                handler.postDelayed(this, 1000L)
+            }
+        }
+    }
 
     private val fileLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -2684,6 +2698,46 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun startAppFrameMeasurement() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || frameMetricsListener != null) return
+        appFrameCount = 0
+        appFps = 0f
+        appFpsWindowStart = android.os.SystemClock.elapsedRealtime()
+        val listener = Window.OnFrameMetricsAvailableListener { _, _, _ ->
+            appFrameCount++
+            val now = android.os.SystemClock.elapsedRealtime()
+            val elapsed = now - appFpsWindowStart
+            if (elapsed >= 1000L) {
+                appFps = appFrameCount * 1000f / elapsed.toFloat()
+                appFrameCount = 0
+                appFpsWindowStart = now
+            }
+        }
+        frameMetricsListener = listener
+        window.addOnFrameMetricsAvailableListener(listener, handler)
+        handler.removeCallbacks(fpsUiRunnable)
+        handler.post(fpsUiRunnable)
+    }
+
+    private fun stopAppFrameMeasurement() {
+        frameMetricsListener?.let { listener ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                runCatching { window.removeOnFrameMetricsAvailableListener(listener) }
+            }
+        }
+        frameMetricsListener = null
+        handler.removeCallbacks(fpsUiRunnable)
+    }
+
+    private fun currentVideoFpsLabel(): String {
+        val track = runCatching { mediaPlayer?.currentVideoTrack }.getOrNull()
+        val numerator = track?.frameRateNum ?: 0
+        val denominator = track?.frameRateDen ?: 0
+        if (numerator <= 0 || denominator <= 0) return "N/D"
+        val fps = numerator.toDouble() / denominator.toDouble()
+        return String.format(Locale.US, "%.3f", fps)
+    }
+
     private fun applyPreferredRefreshRate() {
         // No fijar la pantalla a su Hz máximo: LibVLC conserva la cadencia
         // original del video y Android puede gestionar el refresco disponible.
@@ -2757,6 +2811,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        startAppFrameMeasurement()
         // Reassert the full sensor policy when returning from a picker or system UI.
         // FULL_SENSOR permits all four rotations even when the device rotation toggle is off.
         if (!isLibraryVisible && !orientationLocked) {
@@ -3356,16 +3411,12 @@ private fun showOsd(msg: String) {
     private val osdRunnable = Runnable { txtOsd.visibility = View.GONE }
 
     private fun updateDecoderUi() {
-        val refresh = displayRefreshRateLabel()
-        if (isHw) {
-            btnHwSw.text = "HW"
-            btnHwSw.setTextColor(0xFFB8B8B8.toInt())
-            txtDecoderInfo.text = "[HW | " + refresh + "]"
-        } else {
-            btnHwSw.text = "SW"
-            btnHwSw.setTextColor(0xFFB8B8B8.toInt())
-            txtDecoderInfo.text = "[SW | " + refresh + "]"
-        }
+        val decoder = if (isHw) "HW" else "SW"
+        btnHwSw.text = decoder
+        btnHwSw.setTextColor(0xFFB8B8B8.toInt())
+        val appValue = if (appFps > 0f) String.format(Locale.US, "%.1f", appFps) else "N/D"
+        val videoValue = currentVideoFpsLabel()
+        txtDecoderInfo.text = "$decoder  |  APP $appValue FPS  |  VIDEO $videoValue FPS"
     }
 
     private fun formatTime(ms: Long): String {
@@ -3377,6 +3428,7 @@ private fun showOsd(msg: String) {
 
     override fun onPause() {
         super.onPause()
+        stopAppFrameMeasurement()
         handler.removeCallbacks(controlsHideRunnable)
         savePlaybackProgress()
         if (subtitlePickerPending) {
