@@ -1352,10 +1352,13 @@ class MainActivity : AppCompatActivity() {
                     showOsd(if (displayUnderNotch) "Video bajo el notch activado" else "Video bajo el notch desactivado")
                 }
                 items += "Pantalla completa" to { enterImmersiveMode() }
-                items += "Emitir a dispositivo…" to { showCastDialog() }
+                items += "Información del medio…" to { showMediaInfo() }
+                items += "Estadísticas de reproducción…" to { showStatisticsPanel() }
+                items += "Controles de color…" to { showVideoColorDialog() }
+                items += "Imagen y relación de aspecto…" to { showImagePanel() }
                 items += "Tomar captura de pantalla" to { takeScreenshot() }
                 items += "Lista de reproducción" to { showPlaylist() }
-                items += "Estadísticas" to { showStatisticsPanel() }
+                items += "Emitir a dispositivo…" to { showCastDialog() }
             }
             "Reproducir" -> {
                 items += "Reproducir / Pausar" to {
@@ -1374,6 +1377,11 @@ class MainActivity : AppCompatActivity() {
                 items += "Modo de reproducción…" to { showPlaybackModeMenu() }
                 items += "Ir a un tiempo…" to { showJumpToTime() }
                 items += "Herramientas A-B…" to { showPlaybackTools() }
+                items += "Sincronización de subtítulos…" to { showSubtitleDelayDialog() }
+                items += "Audio y subtítulos…" to { showAudioSubsPanel("Audio") }
+                items += "Temporizador de apagado…" to { showSleepTimer() }
+                items += "Información del medio…" to { showMediaInfo() }
+                items += "Estadísticas de reproducción…" to { showStatisticsPanel() }
                 items += "Archivo anterior" to { playAdjacentFile(-1) }
                 items += "Archivo siguiente" to { playAdjacentFile(1) }
             }
@@ -1384,10 +1392,14 @@ class MainActivity : AppCompatActivity() {
                 items += "Avanzar 10 segundos" to {
                     mediaPlayer?.let { player -> player.time = (player.time + 10000L).coerceAtMost(player.length) }
                 }
-                items += "Pistas de audio" to { pickAudio() }
-                items += "Pistas de subtítulos" to { pickSubtitles() }
+                items += "Pistas de audio…" to { showAudioSubsPanel("Audio") }
+                items += "Pistas de subtítulos…" to { showAudioSubsPanel("Subs") }
+                items += "Sincronización de subtítulos…" to { showSubtitleDelayDialog() }
+                items += "Archivo anterior" to { playAdjacentFile(-1) }
+                items += "Archivo siguiente" to { playAdjacentFile(1) }
                 items += "Lista de reproducción" to { showPlaylist() }
                 items += "Ir a un tiempo…" to { showJumpToTime() }
+                items += "Archivos recientes" to { showRecentFiles() }
             }
             "Favoritos" -> {
                 items += "Guardar video actual" to { saveFavorite() }
