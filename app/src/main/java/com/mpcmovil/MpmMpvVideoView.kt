@@ -2,7 +2,6 @@ package com.mpcmovil
 
 import android.content.Context
 import android.net.Uri
-import android.util.AttributeSet
 import is.xyz.mpv.BaseMPVView
 import is.xyz.mpv.MPVLib
 
@@ -13,14 +12,14 @@ import is.xyz.mpv.MPVLib
  * libmpv's copy path, preserve the source frame cadence, and do not enable
  * frame interpolation by default.
  */
-class MpmMpvVideoView @JvmOverloads constructor(
+class MpmMpvVideoView(
     context: Context,
-    attrs: AttributeSet? = null
-) : BaseMPVView(context, attrs) {
+    private val hardwareDecoding: Boolean = true
+) : BaseMPVView(context, null) {
 
     override fun initOptions() {
         option("vo", "gpu")
-        option("hwdec", "mediacodec-copy")
+        option("hwdec", if (hardwareDecoding) "mediacodec-copy" else "no")
         option("profile", "fast")
         option("video-sync", "audio")
         option("interpolation", "no")
