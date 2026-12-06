@@ -1,6 +1,6 @@
 # MPM Player
 
-Reproductor multimedia para Android. La reproducción local se está migrando a **libmpv**; LibVLC queda aislado para el descubrimiento y la emisión a dispositivos compatibles.
+Reproductor multimedia para Android. La reproducción local usa **libmpv**; LibVLC queda aislado para el descubrimiento y la emisión a dispositivos compatibles.
 
 ## Motor y compatibilidad
 
