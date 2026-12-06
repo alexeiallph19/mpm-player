@@ -23,7 +23,7 @@ jobs:
           path: .mpv-android
 
       - name: Restaurar caché de compilación nativa libmpv
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             .mpv-android/buildscripts/sdk
