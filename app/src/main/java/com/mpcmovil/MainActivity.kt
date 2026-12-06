@@ -563,7 +563,7 @@ class MainActivity : AppCompatActivity() {
             "Licencias de bibliotecas nativas" to "licenses/MPV-NATIVE-COMPONENTS.txt"
         )
         assets.list("licenses/native").orEmpty().sorted().forEach { file ->
-            entries += file.replace("__", " / ") to "licenses/native/$file"
+            entries.add(file.replace("__", " / ") to "licenses/native/$file")
         }
         MaterialAlertDialogBuilder(this)
             .setTitle("Licencias de código abierto")
