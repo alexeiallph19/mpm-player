@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Reproducible native libmpv build for MPM Player.
+# Upstream source is pinned in .mpv-android at 1d3d90ab7c4f5f2e8939f90855b0ba56722851e3.
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MPV_DIR="${MPV_ANDROID_DIR:-$ROOT_DIR/.mpv-android}"
+JOBS="${BUILD_JOBS:-$(nproc)}"
+
+if [[ ! -f "$MPV_DIR/buildscripts/buildall.sh" ]]; then
+  echo "ERROR: mpv-android source not found at $MPV_DIR" >&2
+  exit 1
+fi
+
+EXPECTED_REV="1d3d90ab7c4f5f2e8939f90855b0ba56722851e3"
+ACTUAL_REV="$(git -C "$MPV_DIR" rev-parse HEAD)"
+if [[ "$ACTUAL_REV" != "$EXPECTED_REV" ]]; then
+  echo "ERROR: mpv-android revision mismatch: expected $EXPECTED_REV, got $ACTUAL_REV" >&2
+  exit 1
+fi
+
+cd "$MPV_DIR/buildscripts"
+
+# Keep the combined application compatible with the repository's GPL-2.0-or-later
+# licensing: upstream enables FFmpeg's GPLv3-only components by default.
+if grep -q -- '--enable-{gpl,version3}' scripts/ffmpeg.sh; then
+  sed -i 's/--enable-{gpl,version3}/--enable-gpl/' scripts/ffmpeg.sh
+elif ! grep -q -- '--enable-gpl' scripts/ffmpeg.sh || grep -q -- '--enable-version3' scripts/ffmpeg.sh; then
+  echo "ERROR: FFmpeg licensing flags changed upstream; review before building." >&2
+  exit 1
+fi
+
+./download.sh
+
+# Reuse cached native prefixes when available; otherwise build from the pinned sources.
+if [[ ! -f prefix/armv7l/lib/libmpv.so ]]; then
+  ./buildall.sh --arch armv7l mpv
+fi
+if [[ ! -f prefix/arm64/lib/libmpv.so ]]; then
+  ./buildall.sh --arch arm64 mpv
+fi
+
+cd "$MPV_DIR"
+NDK="$MPV_DIR/buildscripts/sdk/android-ndk-r30/ndk-build"
+if [[ ! -x "$NDK" ]]; then
+  echo "ERROR: Android NDK r30 ndk-build not found at $NDK" >&2
+  exit 1
+fi
+
+PREFIX32="$MPV_DIR/buildscripts/prefix/armv7l" \
+PREFIX64="$MPV_DIR/buildscripts/prefix/arm64" \
+"$NDK" -C app/src/main -j"$JOBS"
+
+for ABI in armeabi-v7a arm64-v8a; do
+  SOURCE="$MPV_DIR/app/src/main/libs/$ABI"
+  DEST="$ROOT_DIR/app/src/main/jniLibs/$ABI"
+  if [[ ! -d "$SOURCE" || ! -f "$SOURCE/libplayer.so" || ! -f "$SOURCE/libmpv.so" ]]; then
+    echo "ERROR: incomplete native output for $ABI at $SOURCE" >&2
+    exit 1
+  fi
+  mkdir -p "$DEST"
+  cp -a "$SOURCE/." "$DEST/"
+done
+
+echo "libmpv native libraries are ready for armeabi-v7a and arm64-v8a."
