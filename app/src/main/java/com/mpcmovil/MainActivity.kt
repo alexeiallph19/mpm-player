@@ -562,7 +562,7 @@ class MainActivity : AppCompatActivity() {
         val hueOffset = prefs.getInt("mpc_color_hue", 0).coerceIn(-180, 180)
         val saturationOffset = prefs.getInt("mpc_color_saturation", 0).coerceIn(-100, 100)
         val enabled = brightnessOffset != 0 || contrastOffset != 0 || hueOffset != 0 || saturationOffset != 0
-        val vlcHue = if (hueOffset < 0) hueOffset + 360 else hueOffset
+        val vlcHue = hueOffset
         return try {
             nativeApplyVideoAdjust(
                 player,

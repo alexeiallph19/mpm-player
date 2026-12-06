@@ -2,7 +2,6 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <dlfcn.h>
-#include <math.h>
 #include <android/log.h>
 
 #define LOG_TAG "MPM_COLOR"
@@ -91,11 +90,16 @@ Java_com_mpcmovil_MainActivity_nativeApplyVideoAdjust(
     }
 
     /* LibVLC adjust enum: Enable=0, Contrast=1, Brightness=2, Hue=3, Saturation=4. */
-    set_float(native_player, 1, contrast);
-    set_float(native_player, 2, brightness);
-    set_float(native_player, 3, hue);
-    set_float(native_player, 4, saturation);
-    set_int(native_player, 0, enabled ? 1 : 0);
+    if (enabled) {
+        /* Enable first so the filter creates its adjustment variables. */
+        set_int(native_player, 0, 1);
+        set_float(native_player, 1, contrast);
+        set_float(native_player, 2, brightness);
+        set_float(native_player, 3, hue);
+        set_float(native_player, 4, saturation);
+    } else {
+        set_int(native_player, 0, 0);
+    }
 
     const int actual_enabled = get_int(native_player, 0);
     int result = 0;
@@ -108,10 +112,10 @@ Java_com_mpcmovil_MainActivity_nativeApplyVideoAdjust(
         const float actual_brightness = get_float(native_player, 2);
         const float actual_hue = get_float(native_player, 3);
         const float actual_saturation = get_float(native_player, 4);
-        if (fabsf(actual_contrast - contrast) > 0.02f ||
-            fabsf(actual_brightness - brightness) > 0.02f ||
-            fabsf(actual_hue - hue) > 0.02f ||
-            fabsf(actual_saturation - saturation) > 0.02f) {
+        if (actual_contrast < contrast - 0.02f || actual_contrast > contrast + 0.02f ||
+            actual_brightness < brightness - 0.02f || actual_brightness > brightness + 0.02f ||
+            actual_hue < hue - 0.02f || actual_hue > hue + 0.02f ||
+            actual_saturation < saturation - 0.02f || actual_saturation > saturation + 0.02f) {
             LOGE("Adjust values did not read back correctly");
             result = -10;
         }
