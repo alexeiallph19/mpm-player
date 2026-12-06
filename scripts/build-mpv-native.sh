@@ -5,6 +5,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MPV_DIR="${MPV_ANDROID_DIR:-$ROOT_DIR/.mpv-android}"
+if [[ "$MPV_DIR" != /* ]]; then MPV_DIR="$ROOT_DIR/$MPV_DIR"; fi
+MPV_DIR="$(cd "$MPV_DIR" && pwd)"
 JOBS="${BUILD_JOBS:-$(nproc)}"
 
 if [[ ! -f "$MPV_DIR/buildscripts/buildall.sh" ]]; then
