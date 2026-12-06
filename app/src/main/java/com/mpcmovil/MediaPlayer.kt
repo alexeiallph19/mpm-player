@@ -92,10 +92,6 @@ class MediaPlayer(
 
         val view = MpmMpvVideoView(context, hardwareDecodingEnabled)
         view.setBackgroundColor(android.graphics.Color.BLACK)
-        layout.addView(view, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
         videoView = view
         videoContainer = layout
 
@@ -106,9 +102,16 @@ class MediaPlayer(
 
         MPVLib.addObserver(this)
         try {
+            // Register the surface callback before attaching the view, so the first
+            // surfaceCreated event cannot be missed.
             view.initialize(configDir.absolutePath, cacheDir.absolutePath)
+            layout.addView(view, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ))
         } catch (error: Throwable) {
             MPVLib.removeObserver(this)
+            runCatching { view.destroy() }
             layout.removeView(view)
             videoView = null
             videoContainer = null
