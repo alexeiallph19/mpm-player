@@ -134,7 +134,7 @@ class MainActivity : AppCompatActivity() {
     // FPS de interfaz medidos por frames completados de la ventana (no Hz nominales).
     private var lastDisplayedPictures = -1
     private var lastVideoStatsAt = 0L
-    private var measuredVideoFps = 0f
+    private var measuredVideoFps = -1f
     private var appFrameCount = 0
     private var appFps = 0f
     private var appFpsWindowStart = 0L
@@ -2748,7 +2748,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             lastDisplayedPictures = displayed
             lastVideoStatsAt = now
-            measuredVideoFps = 0f
+            measuredVideoFps = -1f
         }
         return if (lastVideoStatsAt > 0L && measuredVideoFps >= 0f) {
             String.format(Locale.US, "%.1f", measuredVideoFps)
