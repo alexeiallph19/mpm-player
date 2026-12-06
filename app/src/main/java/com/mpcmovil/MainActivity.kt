@@ -553,6 +553,50 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Cerrar", null).show()
     }
 
+    private fun showLicensesDialog() {
+        val entries = mutableListOf(
+            "Avisos de terceros" to "THIRD_PARTY_NOTICES.md",
+            "GNU General Public License v2" to "COPYING",
+            "MPV-Android · MIT" to "licenses/MPV-ANDROID-MIT.txt",
+            "Licencias de bibliotecas nativas" to "licenses/MPV-NATIVE-COMPONENTS.txt"
+        )
+        assets.list("licenses/native").orEmpty().sorted().forEach { file ->
+            entries += file.replace("__", " / ") to "licenses/native/$file"
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Licencias de código abierto")
+            .setItems(entries.map { it.first }.toTypedArray()) { _, index ->
+                showLicenseText(entries[index].second)
+            }
+            .setPositiveButton("Cerrar", null)
+            .show()
+    }
+
+    private fun showLicenseText(assetPath: String) {
+        val body = runCatching {
+            assets.open(assetPath).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrElse {
+            "No se pudo abrir este texto de licencia.\n\n$assetPath\n\n${it.message}"
+        }
+        val content = TextView(this).apply {
+            text = body
+            textSize = 12f
+            setTextColor(0xFFE6E6E6.toInt())
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setTextIsSelectable(true)
+            typeface = android.graphics.Typeface.MONOSPACE
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = false
+            addView(content)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(assetPath.substringAfterLast('/').replace("__", " / "))
+            .setView(scroll)
+            .setPositiveButton("Cerrar", null)
+            .show()
+    }
+
     private fun showPlayerHelp() {
         val help = "ARCHIVO\\nAbrir vídeos, transmisiones y subtítulos.\\n\\nVER\\nRelación de aspecto, pantalla completa, color e información del vídeo.\\n\\nREPRODUCIR\\nPlay/Pausa, detener, velocidad, repetición y temporizador.\\n\\nNAVEGAR\\nSaltar, cambiar de archivo y elegir pistas de audio/subtítulos.\\n\\nGESTOS\\nDoble toque para saltar; deslizar horizontalmente para buscar; deslizar verticalmente a la izquierda para brillo y a la derecha para volumen."
         MaterialAlertDialogBuilder(this).setTitle("Ayuda de MPM Player").setMessage(help).setPositiveButton("Aceptar", null).show()
@@ -1451,6 +1495,7 @@ class MainActivity : AppCompatActivity() {
                 items += "Ayuda y controles" to { showPlayerHelp() }
                 items += "Información del medio" to { showMediaInfo() }
                 items += "Estadísticas de reproducción" to { showStatisticsPanel() }
+                items += "Licencias de código abierto…" to { showLicensesDialog() }
                 items += "Acerca de MPM Player" to {
                     MaterialAlertDialogBuilder(this).setTitle("MPM Player")
                         .setMessage("Reproductor multimedia para Android basado en libmpv. Interfaz y controles inspirados en MPC-HC; no es una versión oficial de MPC-HC.")
