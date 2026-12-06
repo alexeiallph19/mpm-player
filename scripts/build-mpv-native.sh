@@ -21,15 +21,13 @@ fi
 
 cd "$MPV_DIR/buildscripts"
 
-# Keep the combined application compatible with the repository's GPL-2.0-or-later
-# licensing: upstream enables FFmpeg's GPLv3-only components by default.
-if grep -q -- '--enable-{gpl,version3}' scripts/ffmpeg.sh; then
-  sed -i 's/--enable-{gpl,version3}/--enable-gpl/' scripts/ffmpeg.sh
-elif ! grep -q -- '--enable-gpl' scripts/ffmpeg.sh || grep -q -- '--enable-version3' scripts/ffmpeg.sh; then
-  echo "ERROR: FFmpeg licensing flags changed upstream; review before building." >&2
+# Keep upstream FFmpeg flags unchanged. Mbed TLS 3 requires --enable-version3,
+# so this native bundle is distributed under GPL-3.0-or-later. The project source
+# is GPL-2.0-or-later, which permits this later-version distribution.
+if ! grep -q -- '--enable-{gpl,version3}' scripts/ffmpeg.sh; then
+  echo "ERROR: FFmpeg upstream flags changed; re-audit native licensing before building." >&2
   exit 1
 fi
-
 ./download.sh
 
 # Package the actual license texts from every downloaded native dependency.
