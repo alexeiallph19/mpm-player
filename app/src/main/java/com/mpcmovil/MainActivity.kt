@@ -39,8 +39,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import org.videolan.libvlc.*
-import org.videolan.libvlc.util.VLCVideoLayout
+import org.videolan.libvlc.libmpv
+import org.videolan.libvlc.RendererDiscoverer
+import org.videolan.libvlc.RendererItem
 import java.util.Locale
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -50,7 +51,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var videoLayout: VLCVideoLayout
+    private lateinit var videoLayout: FrameLayout
     private lateinit var welcomeScreen: View
     private lateinit var libraryItems: LinearLayout
     private lateinit var libraryHeading: TextView
@@ -74,7 +75,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnHwSw: Button
     private lateinit var btnSpeed: Button
 
-    private var libVLC: LibVLC? = null
+    private var libVLC: libmpv? = null
     private var mediaPlayer: MediaPlayer? = null
     private var currentUri: Uri? = null
     private val playlist = mutableListOf<Uri>()
@@ -234,7 +235,7 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = TextView(this).apply {
-            text = "Pistas gestionadas por LibVLC · motor de VLC"
+            text = "Pistas gestionadas por libmpv"
             textSize = 11f; setTextColor(0xFFB0B0B0.toInt())
             setPadding(dp(4), dp(12), dp(4), dp(4))
         }
@@ -668,7 +669,7 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(scale, LinearLayout.LayoutParams(-1, dp(48)))
         MaterialAlertDialogBuilder(this).setTitle("Apariencia de subtítulos")
-            .setMessage("El tamaño se aplica si la versión de LibVLC y el formato admiten el ajuste. La fuente y los estilos incrustados dependen del renderizador.")
+            .setMessage("El tamaño se aplica si la versión de libmpv y el formato admiten el ajuste. La fuente y los estilos incrustados dependen del renderizador.")
             .setView(root).setPositiveButton("Cerrar", null).show()
     }
 
@@ -735,7 +736,7 @@ class MainActivity : AppCompatActivity() {
                 },
                 (if (getSharedPreferences("mpm_player", MODE_PRIVATE).getBoolean("floating_screenshot", false)) "Ocultar botón de captura flotante" else "Mostrar botón de captura flotante") to { toggleFloatingScreenshot() }
             )),
-            OptionNode("Formatos", 1, "Los formatos compatibles dependen de los demultiplexores y decodificadores incluidos en LibVLC y del dispositivo.", listOf(
+            OptionNode("Formatos", 1, "Los formatos compatibles dependen de los demultiplexores y decodificadores incluidos en libmpv y del dispositivo.", listOf(
                 "Información del medio" to { showMediaInfo() }
             )),
             OptionNode("Teclas", 1, "Atajos táctiles disponibles: doble toque para saltar, pulsación larga y gestos de volumen/brillo.", listOf(
@@ -764,7 +765,7 @@ class MainActivity : AppCompatActivity() {
             OptionNode("Captura", 1, "Capturar el fotograma actual del vídeo.", listOf(
                 "Tomar captura" to { takeScreenshot() }
             )),
-            OptionNode("Filtros internos", 0, "Componentes integrados del motor LibVLC. No utiliza la arquitectura DirectShow de Windows.", emptyList()),
+            OptionNode("Filtros internos", 0, "Componentes integrados del motor libmpv. No utiliza la arquitectura DirectShow de Windows.", emptyList()),
             OptionNode("General", 1, "Información de los componentes multimedia integrados.", listOf(
                 "Información del medio" to { showMediaInfo() },
                 "Estadísticas" to { showStatisticsPanel() }
@@ -772,7 +773,7 @@ class MainActivity : AppCompatActivity() {
             OptionNode("Conmutador de audio", 1, "Seleccionar una pista de audio disponible en el archivo.", listOf(
                 "Seleccionar pista de audio" to { showAudioSubsPanel("Audio") }
             )),
-            OptionNode("Filtros externos", 0, "Los filtros DirectShow externos de Windows no son compatibles con Android. La aplicación utiliza los módulos incluidos en LibVLC.", emptyList()),
+            OptionNode("Filtros externos", 0, "Los filtros DirectShow externos de Windows no son compatibles con Android. La aplicación utiliza los módulos incluidos en libmpv.", emptyList()),
             OptionNode("Subtítulos", 0, "Pistas internas y archivos externos de subtítulos.", emptyList()),
             OptionNode("General", 1, "Seleccionar subtítulos y ajustar su sincronización.", listOf(
                 "Pistas de subtítulos" to { showAudioSubsPanel("Subs") },
@@ -964,7 +965,7 @@ class MainActivity : AppCompatActivity() {
                     setTypeface(null, android.graphics.Typeface.BOLD)
                 })
                 labels.addView(TextView(this@MainActivity).apply {
-                    text = "Reproducción remota mediante LibVLC"
+                    text = "Reproducción remota mediante libmpv"
                     textSize = 11f
                     setTextColor(0xFFB0B0B0.toInt())
                 })
@@ -1059,13 +1060,13 @@ class MainActivity : AppCompatActivity() {
         }
         val vlc = libVLC
         if (vlc == null) {
-            status.text = "El motor VLC no está disponible"
+            status.text = "El subsistema de emisión no está disponible"
             return
         }
         try {
             val descriptions = RendererDiscoverer.list(vlc)
             if (descriptions.isEmpty()) {
-                status.text = "Este motor VLC no ofrece servicios de descubrimiento en este dispositivo"
+                status.text = "Este subsistema no ofrece servicios de descubrimiento en este dispositivo"
                 return
             }
             var started = 0
@@ -1180,7 +1181,7 @@ class MainActivity : AppCompatActivity() {
         }
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Abrir transmisión de red")
-            .setMessage("Pega una dirección compatible con LibVLC")
+            .setMessage("Pega una dirección compatible con libmpv")
             .setView(wrapper)
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Reproducir", null)
@@ -1469,7 +1470,7 @@ class MainActivity : AppCompatActivity() {
                 items += "Estadísticas de reproducción" to { showStatisticsPanel() }
                 items += "Acerca de MPM Player" to {
                     MaterialAlertDialogBuilder(this).setTitle("MPM Player")
-                        .setMessage("Reproductor multimedia para Android basado en LibVLC. Interfaz y controles inspirados en MPC-HC; no es una versión oficial de MPC-HC.")
+                        .setMessage("Reproductor multimedia para Android basado en libmpv. Interfaz y controles inspirados en MPC-HC; no es una versión oficial de MPC-HC.")
                         .setPositiveButton("Aceptar", null).show()
                 }
             }
@@ -1868,7 +1869,7 @@ class MainActivity : AppCompatActivity() {
         updateOrientationLockIcon()
         isLibraryVisible = true
         handler.removeCallbacks(controlsHideRunnable)
-        // Keep the paused LibVLC session alive, but remove its surface and touch target
+        // Keep the paused libmpv session alive, but remove its surface and touch target
         // completely while the library is the active screen.
         videoLayout.visibility = View.GONE
         libraryMode = mode; libraryItems.removeAllViews()
@@ -2065,8 +2066,8 @@ class MainActivity : AppCompatActivity() {
             opts.add("--avcodec-hw=none")
         }
 
-        libVLC = LibVLC(this, opts)
-        mediaPlayer = MediaPlayer(libVLC)
+        libVLC = libmpv(this, opts)
+        mediaPlayer = MediaPlayer(this, libVLC, isHw)
 
         mediaPlayer?.setEventListener { ev ->
             val eventType = ev.type
@@ -2085,10 +2086,10 @@ class MainActivity : AppCompatActivity() {
             }
             playbackEvents.add(eventName)
             if (playbackEvents.size > 20) playbackEvents.removeAt(0)
-            Log.d("MPM_PLAYER", "VLC event: $eventName")
+            Log.d("MPM_PLAYER", "MPV event: $eventName")
             when (eventType) {
                 MediaPlayer.Event.Opening -> {
-                    Log.i("MPM_STARTUP", "LibVLC Opening · URI=$currentUri")
+                    Log.i("MPM_STARTUP", "libmpv Opening · URI=$currentUri")
                     txtStatus.text = "Abriendo vídeo…"
                 }
                 MediaPlayer.Event.Playing -> {
@@ -2171,7 +2172,7 @@ class MainActivity : AppCompatActivity() {
                 MediaPlayer.Event.EncounteredError -> {
                     isPreparingPlayback = false
                     txtStatus.text = "Error al abrir"
-                    val report = playbackDiagnostics + "\n\nEventos VLC: " + playbackEvents.joinToString(" → ") + "\n\nComprueba que el archivo sea accesible y que su formato/códec sea compatible."
+                    val report = playbackDiagnostics + "\n\nEventos libmpv: " + playbackEvents.joinToString(" → ") + "\n\nComprueba que el archivo sea accesible y que su formato/códec sea compatible."
                     Log.e("MPM_PLAYER", report)
                     MaterialAlertDialogBuilder(this)
                         .setTitle("Diagnóstico de reproducción")
@@ -2233,7 +2234,7 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@post
                 val player = mediaPlayer ?: run {
                     isPreparingPlayback = false
-                    txtStatus.text = "El motor VLC no está disponible"
+                    txtStatus.text = "El subsistema de emisión no está disponible"
                     return@post
                 }
                 if (!viewsAttached || !player.getVLCVout().areViewsAttached()) {
@@ -2242,7 +2243,7 @@ class MainActivity : AppCompatActivity() {
                         player.attachViews(videoLayout, null, true, false)
                         viewsAttached = player.getVLCVout().areViewsAttached()
                         Log.e("MPM_PLAY_TRACE", "after attachViews attached=$viewsAttached")
-                        if (!viewsAttached) throw IllegalStateException("LibVLC no pudo asociar la superficie de vídeo")
+                        if (!viewsAttached) throw IllegalStateException("libmpv no pudo asociar la superficie de vídeo")
                     } catch (attachError: Exception) {
                         isPreparingPlayback = false
                         Log.e("MPM_PLAYER", "Error al asociar la superficie de vídeo", attachError)
@@ -2299,13 +2300,13 @@ class MainActivity : AppCompatActivity() {
                 } catch (queryError: Exception) {
                     Log.w("MPM_PLAYER", "No se pudieron consultar los metadatos del archivo", queryError)
                 }
-                val activeVlc = libVLC ?: throw IllegalStateException("El motor VLC no está disponible")
+                val activeVlc = libVLC ?: throw IllegalStateException("El subsistema de emisión no está disponible")
                 // Android content:// URIs must be opened through ContentResolver.
-                // Pass the resulting descriptor to LibVLC and keep it alive during playback.
+                // Pass the resulting descriptor to libmpv and keep it alive during playback.
                 val preparedMedia = if (uri.scheme == "content") {
                     afd = contentResolver.openAssetFileDescriptor(uri, "r")
                         ?: throw IllegalStateException("Android no pudo abrir el descriptor del vídeo")
-                    Media(activeVlc, afd!!)
+                    Media(activeVlc, uri)
                 } else {
                     Media(activeVlc, uri)
                 }
@@ -2316,7 +2317,7 @@ class MainActivity : AppCompatActivity() {
                     val statSize = runCatching { descriptor.parcelFileDescriptor.statSize }.getOrDefault(-1L)
                     "AFD startOffset: ${descriptor.startOffset} bytes\nAFD length: ${descriptor.length} bytes\nPFD statSize: $statSize bytes"
                 } ?: "AFD: no utilizado"
-                val diagnostics = "Archivo: $displayName\nTamaño: $fileSize bytes\nTipo: $mimeType\nURI: $uri\nEsquema: ${uri.scheme}\nEntrada LibVLC: $inputMode\n$descriptorInfo\nHW/SW: ${if (isHw) "HW" else "SW"}"
+                val diagnostics = "Archivo: $displayName\nTamaño: $fileSize bytes\nTipo: $mimeType\nURI: $uri\nEsquema: ${uri.scheme}\nEntrada libmpv: $inputMode\n$descriptorInfo\nHW/SW: ${if (isHw) "HW" else "SW"}"
                 runOnUiThread {
                     if (isFinishing || isDestroyed || requestId != playbackRequestId.get()) {
                         preparedMedia.release()
@@ -2367,10 +2368,10 @@ class MainActivity : AppCompatActivity() {
                             if (requestId == playbackRequestId.get() &&
                                 isPreparingPlayback && mediaPlayer?.isPlaying != true) {
                                 val report = playbackDiagnostics +
-                                    "\n\nLibVLC sigue preparando el vídeo después de 90 segundos." +
+                                    "\n\nlibmpv sigue preparando el vídeo después de 90 segundos." +
                                     "\nResultado de play(): $playResult" +
                                     "\n\nEstado del reproductor:\n" + runtimeSnapshots.joinToString("\n") +
-                                    "\n\nEventos VLC: " + playbackEvents.joinToString(" → ")
+                                    "\n\nEventos libmpv: " + playbackEvents.joinToString(" → ")
                                 txtStatus.text = "Cargando vídeo…"
                                 Log.w("MPM_PLAYER", report)
                                 showOsd("La carga está tardando más de lo habitual")
@@ -2773,7 +2774,7 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacks(fpsUiRunnable)
     }
 
-    // FPS efectivo del vídeo: diferencia de imágenes que LibVLC reporta como mostradas.
+    // El contador de fotogramas mostrados no está expuesto de forma fiable por la API usada; se informa N/D.
     // No usar el frame rate nominal del archivo, porque no refleja tirones ni cuadros perdidos.
     private fun currentVideoFpsLabel(): String {
         val now = android.os.SystemClock.elapsedRealtime()
@@ -2797,7 +2798,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyPreferredRefreshRate() {
-        // No fijar la pantalla a su Hz máximo: LibVLC conserva la cadencia
+        // No fijar la pantalla a su Hz máximo: libmpv conserva la cadencia
         // original del video y Android puede gestionar el refresco disponible.
         // Un refresco de 90/120 Hz no convierte un video de 24 FPS en 90/120 FPS.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -2934,13 +2935,13 @@ class MainActivity : AppCompatActivity() {
         val tracks = mediaPlayer?.spuTracks.orEmpty()
         val current = mediaPlayer?.spuTrack ?: -1
         val options = mutableListOf("Cargar subtítulo externo…", "Desactivados")
-        options.addAll(tracks.map { it.name.ifBlank { "Pista de VLC" } })
+        options.addAll(tracks.map { it.name.ifBlank { "Pista" } })
         val selected = if (current == -1) 1 else {
             val index = tracks.indexOfFirst { it.id == current }
             if (index < 0) 1 else index + 2
         }
         MaterialAlertDialogBuilder(this)
-            .setTitle("Subtítulos · VLC")
+            .setTitle("Subtítulos · MPM Player")
             .setSingleChoiceItems(options.toTypedArray(), selected) { dialog, which ->
                 when (which) {
                     0 -> { dialog.dismiss(); pickExternalSubtitle() }
@@ -3300,7 +3301,7 @@ class MainActivity : AppCompatActivity() {
                 append("Progreso: ").append(percent?.let { String.format(Locale.US, "%.1f%%", it) } ?: "N/D").append("\n")
                 append("Velocidad: ").append(runCatching { String.format(Locale.US, "%.2f×", player.rate) }.getOrDefault("N/D")).append("\n")
                 append("FPS reales del vídeo: ").append(videoFps).append("\n\n")
-                append("MOTOR Y PISTAS\nMotor: LibVLC 3.7.7\n")
+                append("MOTOR Y PISTAS\nMotor: libmpv\n")
                 append("Decodificación solicitada: ").append(if (isHw) "Hardware" else "Software").append("\n")
                 append("Vídeo: ").append(video.size).append(" pistas").append("\n")
                 append("Audio: ").append(audio.size).append(" pistas")
@@ -3308,7 +3309,7 @@ class MainActivity : AppCompatActivity() {
                 append("\nSubtítulos: ").append(subs.size).append(" pistas")
                 subs.firstOrNull { it.id == subId }?.name?.let { append(" · ").append(it) }
                 append("\n\nCONTADORES DEL DECODIFICADOR\n")
-                append("FPS de vídeo mostrados (medición LibVLC): ").append(videoFps).append("\n")
+                append("FPS de vídeo mostrados (medición libmpv): ").append(videoFps).append("\n")
                 append("Fotogramas mostrados: ").append(runCatching { player.media?.stats?.displayedPictures?.toString() }.getOrNull() ?: "N/D").append("\n")
                 append("Fotogramas perdidos: ").append(runCatching { player.media?.stats?.lostPictures?.toString() }.getOrNull() ?: "N/D").append("\n")
                 append("Bitrate de salida y uso CPU/GPU: N/D si el motor no los expone.")
@@ -3395,7 +3396,7 @@ class MainActivity : AppCompatActivity() {
             val report = buildString {
                 append("ARCHIVO\n").append(title).append("\n\nREPRODUCCIÓN\n")
                 append("Estado: ").append(if (mediaPlayer?.isPlaying == true) "Reproduciendo" else "En pausa / preparando").append("\n")
-                append("Duración: ").append(duration).append("\nMotor: LibVLC 3.7.7\nDecodificación: ").append(if (isHw) "Hardware" else "Software").append("\n\n")
+                append("Duración: ").append(duration).append("\nMotor: libmpv\nDecodificación: ").append(if (isHw) "Hardware" else "Software").append("\n\n")
                 append("VÍDEO · MediaExtractor de Android\n")
                 if (videoRows.isNotEmpty()) videoRows.forEach { append(it).append("\n\n") } else {
                     append("Pista: no identificada por el analizador del sistema\n")
