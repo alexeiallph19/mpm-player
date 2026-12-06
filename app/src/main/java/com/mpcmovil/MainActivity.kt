@@ -3280,7 +3280,57 @@ class MainActivity : AppCompatActivity() {
                 if (!probeError.isNullOrBlank()) append("\nNota del análisis: ").append(probeError).append("\n")
                 append("\nLos datos no disponibles no se estiman ni se inventan.")
             }
-            runOnUiThread { if (!isFinishing && !isDestroyed) MaterialAlertDialogBuilder(this).setTitle("Información del medio").setMessage(report).setPositiveButton("Cerrar", null).show() }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    val dialog = android.app.Dialog(this)
+                    val panel = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(16), dp(12), dp(16), dp(12))
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(0xFF202020.toInt())
+                            setStroke(dp(1), 0xFF555555.toInt())
+                            cornerRadius = dp(5).toFloat()
+                        }
+                    }
+                    val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+                    header.addView(TextView(this).apply {
+                        text = "PROPIEDADES DEL ARCHIVO"
+                        textSize = 13f; typeface = android.graphics.Typeface.MONOSPACE
+                        setTextColor(0xFFF2F2F2.toInt())
+                    }, LinearLayout.LayoutParams(0, dp(38), 1f))
+                    header.addView(TextView(this).apply {
+                        text = "×"; textSize = 23f; gravity = android.view.Gravity.CENTER
+                        setTextColor(0xFFE0E0E0.toInt()); setOnClickListener { dialog.dismiss() }
+                    }, LinearLayout.LayoutParams(dp(36), dp(38)))
+                    panel.addView(header)
+                    panel.addView(View(this).apply { setBackgroundColor(0xFF555555.toInt()) },
+                        LinearLayout.LayoutParams(-1, dp(1)))
+                    val reportView = TextView(this).apply {
+                        text = report
+                        textSize = 12f
+                        typeface = android.graphics.Typeface.MONOSPACE
+                        setTextColor(0xFFE2E2E2.toInt())
+                        setTextIsSelectable(true)
+                        setPadding(dp(4), dp(12), dp(4), dp(12))
+                    }
+                    val scroll = ScrollView(this).apply { isFillViewport = false; addView(reportView) }
+                    panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+                    panel.addView(TextView(this).apply {
+                        text = "CERRAR"
+                        gravity = android.view.Gravity.CENTER
+                        textSize = 11f; typeface = android.graphics.Typeface.MONOSPACE
+                        setTextColor(0xFFD0D0D0.toInt())
+                        setPadding(0, dp(12), 0, dp(4))
+                        setOnClickListener { dialog.dismiss() }
+                    }, LinearLayout.LayoutParams(-1, dp(42)))
+                    dialog.setContentView(panel)
+                    dialog.show()
+                    dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0x00000000))
+                    dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(),
+                        (resources.displayMetrics.heightPixels * 0.78f).toInt())
+                    dialog.window?.setGravity(android.view.Gravity.CENTER)
+                }
+            }
         }.start()
     }
 
