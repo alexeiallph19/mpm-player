@@ -351,7 +351,7 @@ class MediaPlayer(
         if (rendererPlayer != null || !fileLoaded) return
         when (property) {
             "pause" -> emit(if (value) Event.Paused else Event.Playing)
-            "paused-for-cache" -> if (value) emit(Event.Buffering) else if (!videoView!!.isPaused()) emit(Event.Playing)
+            "paused-for-cache" -> if (value) emit(Event.Buffering) else if (videoView?.isPaused() == false) emit(Event.Playing)
         }
     }
 
