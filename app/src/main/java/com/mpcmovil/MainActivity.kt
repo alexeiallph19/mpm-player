@@ -560,6 +560,7 @@ class MainActivity : AppCompatActivity() {
             "GNU General Public License v3" to "licenses/GPL-3.0-or-later.txt",
             "MPV-Android · MIT" to "licenses/MPV-ANDROID-MIT.txt",
             "LibVLC · LGPL 2.1" to "licenses/LibVLC-LGPL-2.1.txt",
+            "Apache License 2.0" to "licenses/Apache-2.0.txt",
             "Licencias de bibliotecas nativas" to "licenses/MPV-NATIVE-COMPONENTS.txt"
         )
         assets.list("licenses/native").orEmpty().sorted().forEach { file ->
