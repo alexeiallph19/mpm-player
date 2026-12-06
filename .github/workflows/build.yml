@@ -3,6 +3,10 @@ name: Compilar MPM Player Android
 permissions:
   contents: read
 
+concurrency:
+  group: mpm-player-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
