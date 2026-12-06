@@ -308,7 +308,15 @@ class MediaPlayer(
         if (released) return false
         val cast = rendererPlayer
         return if (cast != null) {
-            runCatching { cast.setSpuScale(scale); true }.getOrDefault(false)
+            runCatching {
+                val method = cast.javaClass.methods.firstOrNull {
+                    it.name == "setSpuScale" && it.parameterTypes.size == 1 &&
+                        (it.parameterTypes[0] == java.lang.Float.TYPE ||
+                            it.parameterTypes[0] == java.lang.Float::class.java)
+                } ?: return false
+                method.invoke(cast, scale)
+                true
+            }.getOrDefault(false)
         } else {
             runCatching {
                 MPVLib.setPropertyDouble("sub-scale", scale.coerceIn(0.1f, 10f).toDouble())
