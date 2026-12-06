@@ -51,16 +51,16 @@ if [[ -z "$(find "$LICENSE_DEST" -type f -print -quit)" ]]; then
 fi
 
 # Reuse cached native prefixes when available; otherwise build from the pinned sources.
-if [[ ! -f prefix/armv7l/lib/libmpv.so ]]; then
+if [[ ! -f prefix/armv7l/usr/local/lib/libmpv.so ]]; then
   ./buildall.sh --arch armv7l mpv
 fi
-if [[ ! -f prefix/arm64/lib/libmpv.so ]]; then
+if [[ ! -f prefix/arm64/usr/local/lib/libmpv.so ]]; then
   ./buildall.sh --arch arm64 mpv
 fi
-if [[ ! -f prefix/x86/lib/libmpv.so ]]; then
+if [[ ! -f prefix/x86/usr/local/lib/libmpv.so ]]; then
   ./buildall.sh --arch x86 mpv
 fi
-if [[ ! -f prefix/x86_64/lib/libmpv.so ]]; then
+if [[ ! -f prefix/x86_64/usr/local/lib/libmpv.so ]]; then
   ./buildall.sh --arch x86_64 mpv
 fi
 
@@ -71,10 +71,10 @@ if [[ ! -x "$NDK" ]]; then
   exit 1
 fi
 
-PREFIX32="$MPV_DIR/buildscripts/prefix/armv7l" \
-PREFIX64="$MPV_DIR/buildscripts/prefix/arm64" \
-PREFIX_X86="$MPV_DIR/buildscripts/prefix/x86" \
-PREFIX_X64="$MPV_DIR/buildscripts/prefix/x86_64" \
+PREFIX32="$MPV_DIR/buildscripts/prefix/armv7l/usr/local" \
+PREFIX64="$MPV_DIR/buildscripts/prefix/arm64/usr/local" \
+PREFIX_X86="$MPV_DIR/buildscripts/prefix/x86/usr/local" \
+PREFIX_X64="$MPV_DIR/buildscripts/prefix/x86_64/usr/local" \
 "$NDK" -C app/src/main -j"$JOBS"
 
 for ABI in armeabi-v7a arm64-v8a x86 x86_64; do
