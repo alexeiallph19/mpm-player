@@ -32,6 +32,25 @@ fi
 
 ./download.sh
 
+# Package the actual license texts from every downloaded native dependency.
+LICENSE_SOURCE="$MPV_DIR/buildscripts/deps"
+LICENSE_DEST="$ROOT_DIR/app/src/main/assets/licenses/native"
+mkdir -p "$LICENSE_DEST"
+if [[ ! -d "$LICENSE_SOURCE" ]]; then
+  echo "ERROR: native dependency sources were not downloaded." >&2
+  exit 1
+fi
+find "$LICENSE_SOURCE" -type f \\( -iname 'COPYING*' -o -iname 'LICENSE*' -o -iname 'COPYRIGHT*' -o -iname 'FTL.TXT' \\) -print0 |
+while IFS= read -r -d '' FILE; do
+  RELATIVE="${FILE#"$LICENSE_SOURCE"/}"
+  SAFE_NAME="$(printf '%s' "$RELATIVE" | sed 's#[/ ]#__#g')"
+  cp "$FILE" "$LICENSE_DEST/$SAFE_NAME"
+done
+if [[ -z "$(find "$LICENSE_DEST" -type f -print -quit)" ]]; then
+  echo "ERROR: no native dependency license texts were found." >&2
+  exit 1
+fi
+
 # Reuse cached native prefixes when available; otherwise build from the pinned sources.
 if [[ ! -f prefix/armv7l/lib/libmpv.so ]]; then
   ./buildall.sh --arch armv7l mpv
