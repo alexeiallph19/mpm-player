@@ -132,6 +132,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnScreenshotFloat: ImageButton
     private lateinit var volumeSeekBar: SeekBar
     // FPS de interfaz medidos por frames completados de la ventana (no Hz nominales).
+    private var lastDisplayedPictures = -1
+    private var lastVideoStatsAt = 0L
+    private var measuredVideoFps = 0f
     private var appFrameCount = 0
     private var appFps = 0f
     private var appFpsWindowStart = 0L
@@ -2729,13 +2732,27 @@ class MainActivity : AppCompatActivity() {
         handler.removeCallbacks(fpsUiRunnable)
     }
 
+    // FPS efectivo del vídeo: diferencia de imágenes que LibVLC reporta como mostradas.
+    // No usar el frame rate nominal del archivo, porque no refleja tirones ni cuadros perdidos.
     private fun currentVideoFpsLabel(): String {
-        val track = runCatching { mediaPlayer?.currentVideoTrack }.getOrNull()
-        val numerator = track?.frameRateNum ?: 0
-        val denominator = track?.frameRateDen ?: 0
-        if (numerator <= 0 || denominator <= 0) return "N/D"
-        val fps = numerator.toDouble() / denominator.toDouble()
-        return String.format(Locale.US, "%.3f", fps)
+        val now = android.os.SystemClock.elapsedRealtime()
+        val stats = runCatching { mediaPlayer?.media?.stats }.getOrNull()
+        val displayed = stats?.displayedPictures ?: return "N/D"
+        if (lastDisplayedPictures >= 0 && now > lastVideoStatsAt && displayed >= lastDisplayedPictures) {
+            val elapsed = now - lastVideoStatsAt
+            if (elapsed >= 500L) {
+                measuredVideoFps = (displayed - lastDisplayedPictures) * 1000f / elapsed.toFloat()
+                lastDisplayedPictures = displayed
+                lastVideoStatsAt = now
+            }
+        } else {
+            lastDisplayedPictures = displayed
+            lastVideoStatsAt = now
+            measuredVideoFps = 0f
+        }
+        return if (lastVideoStatsAt > 0L && measuredVideoFps >= 0f) {
+            String.format(Locale.US, "%.1f", measuredVideoFps)
+        } else "N/D"
     }
 
     private fun applyPreferredRefreshRate() {
