@@ -284,7 +284,7 @@
             android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="8dp"
             android:paddingEnd="8dp" android:background="#181818">
             <TextView android:id="@+id/txtDecoderInfo" android:layout_width="0dp" android:layout_height="match_parent"
-                android:layout_weight="1" android:gravity="start|center_vertical" android:text="HW | APP N/D FPS | VIDEO N/D FPS"
+                android:layout_weight="1" android:gravity="start|center_vertical" android:text="N/D FPS"
                 android:textColor="#BDBDBD" android:textSize="9sp" android:fontFamily="monospace"
                 android:singleLine="true" android:ellipsize="end" />
             <Button android:id="@+id/btnHwSw" style="@style/Widget.AppCompat.Button.Borderless"
