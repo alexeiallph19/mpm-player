@@ -557,6 +557,7 @@ class MainActivity : AppCompatActivity() {
         val entries = mutableListOf(
             "Avisos de terceros" to "THIRD_PARTY_NOTICES.md",
             "GNU General Public License v2" to "COPYING",
+            "GNU General Public License v3" to "licenses/GPL-3.0-or-later.txt",
             "MPV-Android · MIT" to "licenses/MPV-ANDROID-MIT.txt",
             "Licencias de bibliotecas nativas" to "licenses/MPV-NATIVE-COMPONENTS.txt"
         )
