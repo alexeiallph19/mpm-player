@@ -42,6 +42,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Actualizar Meson para Fontconfig
+        run: |
+          python3 -m pip install --user --upgrade 'meson>=1.11.0'
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          meson --version
+
       - name: Compilar libmpv para cuatro arquitecturas
         env:
           MPV_ANDROID_DIR: .mpv-android
