@@ -2633,9 +2633,9 @@ class MainActivity : AppCompatActivity() {
         try {
             // No desmontar la superficie al volver del selector: hacerlo provoca
             // un parpadeo negro y puede reiniciar la salida de video.
-            if (!viewsAttached || !player.getVLCVout().areViewsAttached()) {
+            if (!viewsAttached || !player.getVideoOut().areViewsAttached()) {
                 player.attachViews(videoLayout, null, true, false)
-                viewsAttached = player.getVLCVout().areViewsAttached()
+                viewsAttached = player.getVideoOut().areViewsAttached()
             }
             videoLayout.requestLayout()
             if (shouldResume && !player.isPlaying) player.play()
