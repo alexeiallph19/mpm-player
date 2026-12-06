@@ -6,13 +6,9 @@ plugins {
 android {
     namespace 'com.mpcmovil'
     compileSdk 36
-    ndkVersion "27.2.12479018"
 
     defaultConfig {
         applicationId "com.mpmplayer.android"
-        externalNativeBuild {
-            cmake { }
-        }
         minSdk 23
         targetSdk 34
         versionCode 23
@@ -25,13 +21,6 @@ android {
             storePassword System.getenv("MPM_KEYSTORE_PASSWORD")
             keyAlias System.getenv("MPM_KEY_ALIAS")
             keyPassword System.getenv("MPM_KEY_PASSWORD")
-        }
-    }
-
-    externalNativeBuild {
-        cmake {
-            path file("src/main/cpp/CMakeLists.txt")
-            version "3.22.1"
         }
     }
 
