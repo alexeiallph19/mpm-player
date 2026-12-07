@@ -1,7 +1,6 @@
 #include <jni.h>
 #include <android/log.h>
 #include <GLES2/gl2.h>
-#include <EGL/egl.h>
 #include <mpv/client.h>
 #include <mpv/render.h>
 #include <mpv/render_gl.h>
@@ -200,6 +199,7 @@ Java_com_mpmplayer_android_engine_MpmEngine_nativeRenderFrame(JNIEnv*, jclass, j
     auto* i = fromHandle(h); if (!i || !i->render) return;
     GLint fbo = 0, width = 0, height = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
+    glGetIntegerv(GL_VIEWPORT, (GLint[4]){0,0,0,0});
     GLint viewport[4] = {0,0,0,0}; glGetIntegerv(GL_VIEWPORT, viewport);
     width = viewport[2]; height = viewport[3];
     mpv_opengl_fbo target = { fbo, width, height, 0 };

@@ -46,7 +46,7 @@ cd ffmpeg
   --enable-avcodec --enable-avformat --enable-avutil --enable-swresample --enable-swscale \
   --enable-network --enable-protocol=file,pipe,http,https,tcp,tls,crypto,data \
   --enable-demuxer=matroska,mov,avi,mpegts,mpegps,flv,ogg,wav,mp3,flac,aac,ape \
-  --enable-decoder=h264,hevc,vp8,vp9,av1,mpeg4,mpeg2video,mpeg1video,vc1,wmv3,vorbis,opus,aac,ac3,eac3,dts,flac,mp3,alac,pcm_s16le,subrip,ass \
+  --enable-decoder= h264,hevc,vp8,vp9,av1,mpeg4,mpeg2video,mpeg1video,vc1,wmv3,vorbis,opus,aac,ac3,eac3,dts,flac,mp3,alac,pcm_s16le,subrip,ass \
   --enable-parser=h264,hevc,vp9,av1,aac,ac3,dts,mpegaudio,mpegvideo,opus,vorbis \
   --enable-hwaccels --enable-jni --enable-mediacodec --enable-zlib
 make -j"$(nproc)"
@@ -63,7 +63,7 @@ c = '$CC'
 cpp = '$CXX'
 ar = '$AR'
 strip = '$STRIP'
-'pkg-config' = 'pkg-config'
+pkgconfig = 'pkg-config'
 
 [host_machine]
 system = 'android'

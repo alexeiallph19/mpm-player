@@ -147,26 +147,6 @@ class PlayerActivity : AppCompatActivity() {
         initialized = true
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        if (!initialized) return
-        MpmEngine.attachSurface(holder.surface)
-        surfaceReady = true
-        MpmEngine.setOptionString("force-window", "yes")
-        MpmEngine.command(arrayOf("loadfile", mediaUri.toString(), "replace"))
-    }
-
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        if (initialized) MpmEngine.setPropertyString("android-surface-size", "${width}x${height}")
-    }
-
-    override fun surfaceDestroyed(holder: SurfaceHolder) {
-        if (initialized && surfaceReady) {
-            MpmEngine.setOptionString("force-window", "no")
-            MpmEngine.detachSurface()
-            surfaceReady = false
-        }
-    }
-
     private fun showTracks(kind: String) {
         if (!initialized) return
         val count = MpmEngine.getPropertyInt("track-list/count") ?: 0
@@ -236,7 +216,17 @@ class PlayerActivity : AppCompatActivity() {
     }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    override fun onResume() {\n        super.onResume()\n        if (::surface.isInitialized) surface.onResume()\n    }\n\n    override fun onPause() {\n        if (::surface.isInitialized) surface.onPause()\n        super.onPause()\n    }\n\n    override fun onDestroy() {
+    override fun onResume() {
+        super.onResume()
+        if (::surface.isInitialized) surface.onResume()
+    }
+
+    override fun onPause() {
+        if (::surface.isInitialized) surface.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
         handler.removeCallbacks(updater)
         if (initialized) {
             try {
@@ -246,13 +236,6 @@ class PlayerActivity : AppCompatActivity() {
                     if (current > 0.0) prefs.edit().putFloat("resume:${mediaUri}", current.toFloat()).apply()
                 } else {
                     prefs.edit().remove("resume:${mediaUri}").apply()
-                }
-            } catch (_: Exception) {}
-            try {
-                if (surfaceReady) {
-                    MpmEngine.setOptionString("force-window", "no")
-                    MpmEngine.detachSurface()
-                    surfaceReady = false
                 }
             } catch (_: Exception) {}
             try { MpmEngine.destroy() } catch (_: Exception) {}
