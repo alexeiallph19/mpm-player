@@ -34,7 +34,9 @@ jobs:
             .mpv-android/buildscripts/deps
             .mpv-android/buildscripts/prefix
             .mpv-android/app/src/main/libs
-          key: mpv-android-${{ runner.os }}-${{ hashFiles('.mpv-android/buildscripts/include/depinfo.sh', 'scripts/build-mpv-native.sh') }}
+          key: mpv-android-${{ runner.os }}-1d3d90ab7c4f5f2e8939f90855b0ba56722851e3-armv7-arm64-v1
+          restore-keys: |
+            mpv-android-${{ runner.os }}-
 
       - name: Configurar JDK 17
         uses: actions/setup-java@v6

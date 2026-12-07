@@ -32,10 +32,12 @@ class MpmMpvVideoView(
         option("audio-file-auto", "fuzzy")
         option("alang", "es,spa,en")
         option("slang", "es,spa,en")
-        option("scale", "ewa_lanczos")
-        option("cscale", "ewa_lanczos")
-        option("dscale", "mitchell")
-        option("correct-downscaling", "yes")
+        // A lightweight scaler avoids the heavy EWA Lanczos shader on mid-range phones.
+        // Keep source frame cadence; prioritize stable real-time presentation.
+        option("scale", "bilinear")
+        option("cscale", "bilinear")
+        option("dscale", "bilinear")
+        option("correct-downscaling", "no")
         option("osd-level", "0")
         option("osd-bar", "no")
         option("input-default-bindings", "no")
@@ -60,11 +62,14 @@ class MpmMpvVideoView(
         MPVLib.observeProperty("cache-buffering-state", MPVLib.MpvFormat.MPV_FORMAT_INT64)
     }
 
-    fun loadUri(uri: Uri) {
+    fun loadUri(uri: Uri) = loadPath(uri.toString())
+
+    /** Load a filesystem path, including /proc/self/fd/N for an open SAF descriptor. */
+    fun loadPath(path: String) {
         if (holder.surface?.isValid == true) {
-            MPVLib.command(arrayOf("loadfile", uri.toString(), "replace"))
+            MPVLib.command(arrayOf("loadfile", path, "replace"))
         } else {
-            playFile(uri.toString())
+            playFile(path)
         }
     }
 

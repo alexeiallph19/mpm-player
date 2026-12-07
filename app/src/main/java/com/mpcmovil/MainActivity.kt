@@ -2332,19 +2332,27 @@ class MainActivity : AppCompatActivity() {
                 } catch (queryError: Exception) {
                     Log.w("MPM_PLAYER", "No se pudieron consultar los metadatos del archivo", queryError)
                 }
-                // libmpv recibe el URI original; el descriptor es opcional y solo se conserva para diagnóstico.
+                // libmpv cannot reliably open every Android content:// provider URI.
+                // Keep the provider descriptor alive and let FFmpeg read its process-local FD.
+                var playbackPath: String? = null
                 if (uri.scheme == "content") {
                     afd = runCatching { contentResolver.openAssetFileDescriptor(uri, "r") }
-                        .onFailure { Log.w("MPM_PLAYER", "No se pudo abrir un descriptor auxiliar; se intentará el URI directo", it) }
+                        .onFailure { Log.w("MPM_PLAYER", "No se pudo abrir el descriptor del proveedor; se intentará el URI directo", it) }
                         .getOrNull()
+                    playbackPath = afd?.takeIf { it.startOffset == 0L }?.let { descriptor ->
+                        runCatching {
+                            val fd = descriptor.parcelFileDescriptor.fd
+                            if (fd >= 0) "/proc/self/fd/$fd" else null
+                        }.getOrNull()
+                    }
                 }
-                val preparedMedia = Media(uri)
+                val preparedMedia = Media(uri, playbackPath)
                 media = preparedMedia
-                val inputMode = if (uri.scheme == "content") "content:// directo (FFmpeg)" else "URI directa"
+                val inputMode = if (playbackPath != null) "descriptor SAF (/proc/self/fd)" else if (uri.scheme == "content") "content:// directo (respaldo)" else "URI directa"
                 val descriptorInfo = afd?.let { descriptor ->
                     val statSize = runCatching { descriptor.parcelFileDescriptor.statSize }.getOrDefault(-1L)
-                    "AFD startOffset: ${descriptor.startOffset} bytes\nAFD length: ${descriptor.length} bytes\nPFD statSize: $statSize bytes"
-                } ?: "AFD: no utilizado"
+                    "AFD startOffset: ${descriptor.startOffset} bytes\nAFD length: ${descriptor.length} bytes\nPFD statSize: $statSize bytes\nFD path: ${playbackPath ?: "no disponible; se usará URI"}"
+                } ?: "AFD: no disponible; se usará URI directa"
                 val diagnostics = "Archivo: $displayName\nTamaño: $fileSize bytes\nTipo: $mimeType\nURI: $uri\nEsquema: ${uri.scheme}\nEntrada libmpv: $inputMode\n$descriptorInfo\nHW/SW: ${if (isHw) "HW" else "SW"}"
                 runOnUiThread {
                     if (isFinishing || isDestroyed || requestId != playbackRequestId.get()) {
@@ -2721,9 +2729,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopPlaybackToLibrary() {
+        savePlaybackProgress()
         mediaPlayer?.stop()
         releaseCurrentAssetDescriptor()
+        currentUri = null
+        isLibraryVisible = true
         welcomeScreen.visibility = View.VISIBLE
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        rotationMode = 2
+        setControlsVisible(false)
+        showSystemBars()
         renderLibrary(libraryMode)
         txtStatus.text = "Detenido"
         txtTime.text = "00:00:00"
@@ -3515,6 +3530,16 @@ private fun showOsd(msg: String) {
         val m = (ms / 60000) % 60
         val h = ms / 3600000
         return String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        // Android's three-button Back must close the current video, not the Activity.
+        if (::welcomeScreen.isInitialized && welcomeScreen.visibility != View.VISIBLE && currentUri != null) {
+            stopPlaybackToLibrary()
+            return
+        }
+        super.onBackPressed()
     }
 
     override fun onPause() {

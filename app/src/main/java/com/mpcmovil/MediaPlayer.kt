@@ -230,7 +230,7 @@ class MediaPlayer(
         val current = mediaValue
         if (current != null && !fileLoaded) {
             stopping = false
-            videoView?.loadUri(current.uri)
+            videoView?.loadPath(current.playbackPath ?: current.uri.toString())
             return true
         }
         videoView?.setPaused(false)

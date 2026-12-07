@@ -8,7 +8,7 @@ import android.net.Uri
  */
 data class MediaStats(val displayedPictures: Long = -1L, val lostPictures: Long = -1L)
 
-class Media(val uri: Uri) {
+class Media(val uri: Uri, val playbackPath: String? = null) {
     private val options = mutableListOf<String>()
     val state: String get() = "managed by libmpv"
     val stats: MediaStats? get() = null

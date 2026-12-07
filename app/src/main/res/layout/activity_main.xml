@@ -288,8 +288,11 @@
                 android:textColor="#BDBDBD" android:textSize="9sp" android:fontFamily="monospace"
                 android:singleLine="true" android:ellipsize="end" />
             <Button android:id="@+id/btnHwSw" style="@style/Widget.AppCompat.Button.Borderless"
-                android:layout_width="1dp" android:layout_height="1dp" android:visibility="gone" android:minWidth="0dp"
-                android:minHeight="0dp" android:text="HW" />
+                android:layout_width="42dp" android:layout_height="match_parent" android:visibility="visible"
+                android:minWidth="0dp" android:minHeight="0dp" android:padding="0dp"
+                android:text="HW" android:textAllCaps="false" android:textSize="10sp"
+                android:textColor="#E8E8E8" android:background="@android:color/transparent"
+                android:contentDescription="Cambiar decodificación por hardware o software" />
             <Button android:id="@+id/btnPause" style="@style/Widget.AppCompat.Button.Borderless"
                 android:layout_width="1dp" android:layout_height="1dp" android:visibility="gone" android:minWidth="0dp" android:minHeight="0dp" />
             <Button android:id="@+id/btnStop" style="@style/Widget.AppCompat.Button.Borderless"
