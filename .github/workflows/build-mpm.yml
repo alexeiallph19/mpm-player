@@ -33,7 +33,11 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'\n      - name: Set up Gradle\n        uses: gradle/actions/setup-gradle@v4\n        with:\n          gradle-version: '9.4.1'\n      - name: Install NDK and CMake
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'\n      - name: Install NDK and CMake
         run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Build libmpv directly from upstream source
         env:
