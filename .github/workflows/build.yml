@@ -34,10 +34,12 @@ jobs:
           java-version: "17"
 
       - name: Cache Android SDK, NDK, and Gradle
+        id: android-toolchain-cache
         uses: actions/cache@v6
         with:
           path: |
             .mpv-android/buildscripts/sdk
+            .mpv-android/buildscripts/bin/gas-preprocessor.pl
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: mpm-android-toolchain-${{ runner.os }}-sdkndk-v1-2353421a51399e751780e90ef594dd72f781ef26
@@ -69,6 +71,7 @@ jobs:
           set -euo pipefail
           SDK=".mpv-android/buildscripts/sdk/android-sdk-linux"
           NDK_ROOT=".mpv-android/buildscripts/sdk"
+          echo "GitHub Actions toolchain cache hit: ${{ steps.android-toolchain-cache.outputs.cache-hit }}"
           if [ -d "$SDK/platforms" ] && [ -d "$SDK/build-tools" ] && [ -d "$SDK/cmdline-tools" ]; then
             echo "SDK cache restored: Android SDK directories are present."
           else
