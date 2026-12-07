@@ -10,7 +10,7 @@ concurrency:
 on:
   workflow_dispatch:
   push:
-    branches: ["desarrollo/interfaz-mpc", "redisenio/mpc-hc-android", "prueba/libmpv"]
+    branches: ["desarrollo/interfaz-mpc", "redisenio/mpc-hc-android", "prueba/libmpv", "rebuild/libmpv-dlna"]
 
 jobs:
   build:
