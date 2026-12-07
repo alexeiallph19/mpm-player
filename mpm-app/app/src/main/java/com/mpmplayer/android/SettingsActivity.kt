@@ -1,8 +1,11 @@
 package com.mpmplayer.android
 
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -10,57 +13,96 @@ import androidx.appcompat.app.AppCompatActivity
 class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = 0xFF090909.toInt()
+        window.navigationBarColor = 0xFF090909.toInt()
         val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
-        val root = LinearLayout(this).apply {
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(26), dp(22), dp(20))
-            setBackgroundColor(0xFF0A0A0A.toInt())
+            setPadding(dp(22), dp(28), dp(22), dp(24))
+            setBackgroundColor(0xFF090909.toInt())
         }
-        root.addView(TextView(this).apply {
-            text = "CONFIGURACIÓN"
-            textSize = 22f
-            letterSpacing = 0.08f
-            setTextColor(-1)
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-        })
-        root.addView(TextView(this).apply {
-            text = "REPRODUCCIÓN"
-            textSize = 11f
-            letterSpacing = 0.16f
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
+
+        page.addView(TextView(this).apply {
+            text = "MPM  /  PLAYER"
+            textSize = 10f
+            letterSpacing = 0.22f
             setTextColor(0xFF888888.toInt())
-            setPadding(0, dp(28), 0, dp(10))
         })
-        root.addView(toggle("Decodificación por hardware", "hwdec", true, prefs))
-        root.addView(toggle("Reanudar desde la última posición", "resume", true, prefs))
-        root.addView(toggle("Mantener pantalla encendida", "keep_screen", true, prefs))
-        root.addView(TextView(this).apply {
-            text = "PANTALLA"
-            textSize = 11f
-            letterSpacing = 0.16f
-            setTextColor(0xFF888888.toInt())
-            setPadding(0, dp(28), 0, dp(10))
+        page.addView(TextView(this).apply {
+            text = "Configuración"
+            textSize = 27f
+            setTextColor(0xFFF2F2F2.toInt())
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            setPadding(0, dp(7), 0, dp(22))
         })
-        root.addView(toggle("Girar automáticamente", "rotate", true, prefs))
-        root.addView(TextView(this).apply {
-            text = "ACERCA DE MPM PLAYER\nVersión 0.2.0\nReproductor multimedia para Android."
+        heading(page, "REPRODUCCIÓN")
+        page.addView(toggleRow("Decodificación por hardware", "Usar el decodificador disponible del dispositivo.", "hwdec", true, prefs))
+        page.addView(toggleRow("Reanudar reproducción", "Recordar la posición de cada archivo.", "resume", true, prefs))
+        heading(page, "PANTALLA")
+        page.addView(toggleRow("Mantener pantalla encendida", "Evitar que la pantalla se apague durante el vídeo.", "keep_screen", true, prefs))
+        page.addView(toggleRow("Giro automático", "Permitir cambiar entre las orientaciones compatibles.", "rotate", true, prefs))
+        heading(page, "ACERCA DE")
+        page.addView(TextView(this).apply {
+            text = "MPM Player 0.3.0\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
             textSize = 12f
-            setLineSpacing(dp(4).toFloat(), 1f)
-            setTextColor(0xFFAAAAAA.toInt())
-            setPadding(0, dp(30), 0, 0)
+            setLineSpacing(dp(5).toFloat(), 1f)
+            setTextColor(0xFF9A9A9A.toInt())
+            setPadding(0, dp(5), 0, dp(12))
         })
-        setContentView(root)
+        setContentView(scroll)
     }
 
-    private fun toggle(label: String, key: String, default: Boolean, prefs: android.content.SharedPreferences) =
-        Switch(this).apply {
-            text = label
-            textSize = 14f
-            setTextColor(-1)
+    private fun heading(parent: LinearLayout, text: String) {
+        parent.addView(TextView(this).apply {
+            this.text = text
+            textSize = 10f
+            letterSpacing = 0.18f
+            setTextColor(0xFF858585.toInt())
+            setPadding(0, dp(22), 0, dp(9))
+        })
+    }
+
+    private fun toggleRow(
+        title: String,
+        detail: String,
+        key: String,
+        default: Boolean,
+        prefs: android.content.SharedPreferences
+    ): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), dp(12), dp(10), dp(12))
+            background = GradientDrawable().apply {
+                setColor(0xFF151515.toInt())
+                setStroke(dp(1), 0xFF2D2D2D.toInt())
+                cornerRadius = dp(3).toFloat()
+            }
+        }
+        val textColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        textColumn.addView(TextView(this).apply {
+            text = title
+            textSize = 13f
+            setTextColor(0xFFF0F0F0.toInt())
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        textColumn.addView(TextView(this).apply {
+            text = detail
+            textSize = 10f
+            setTextColor(0xFF969696.toInt())
+            setPadding(0, dp(4), 0, 0)
+        })
+        row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(Switch(this).apply {
             isChecked = prefs.getBoolean(key, default)
             setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
-            setPadding(0, dp(10), 0, dp(10))
-        }
+        })
+        row.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+        return row
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
