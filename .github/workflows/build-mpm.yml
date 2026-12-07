@@ -1,0 +1,52 @@
+name: Build MPM native engine
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [rebuild/mpm-standalone]
+    paths:
+      - 'mpm-app/**'
+      - 'scripts/**'
+      - '.github/workflows/build-mpm.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git python3-pip ninja-build meson nasm yasm pkg-config cmake
+          pip3 install --user meson
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+      - name: Install NDK and CMake
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build libmpv directly from upstream source
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: bash scripts/build-libmpv-android.sh "${{ matrix.abi }}"
+      - name: Stage native engine
+        run: |
+          mkdir -p mpm-app/app/src/main/jniLibs/${{ matrix.abi }}
+          cp out/${{ matrix.abi }}/lib/libmpv.so mpm-app/app/src/main/jniLibs/${{ matrix.abi }}/
+          mkdir -p mpm-app/app/src/main/third_party/libmpv/include/mpv
+          cp out/${{ matrix.abi }}/include/mpv/*.h mpm-app/app/src/main/third_party/libmpv/include/mpv/
+      - name: Build MPM Android app and its own JNI
+        run: |
+          cd mpm-app
+          gradle --no-daemon assembleDebug
+      - name: Upload ABI test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MPM-engine-${{ matrix.abi }}
+          path: mpm-app/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
