@@ -6,7 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.widget.FrameLayout
-import is.xyz.mpv.MPVLib
+import `is`.xyz.mpv.MPVLib
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.RendererItem
 import org.videolan.libvlc.Media as VlcMedia
