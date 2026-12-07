@@ -27,6 +27,8 @@ jobs:
           sudo apt-get install -y git python3-pip ninja-build meson nasm yasm pkg-config cmake
       - name: Install Android NDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
         with:

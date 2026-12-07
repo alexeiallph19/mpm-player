@@ -4,7 +4,6 @@
 #include <mpv/client.h>
 #include <mpv/render.h>
 #include <mpv/render_gl.h>
-#include <libavcodec/jni.h>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -69,7 +68,6 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_com_mpmplayer_android_engine_MpmEngine_nativeCreate(JNIEnv* env, jclass, jobject) {
     auto* instance = new MpmInstance();
     env->GetJavaVM(&instance->vm);
-    av_jni_set_java_vm(instance->vm, nullptr);
     instance->mpv = mpv_create();
     if (!instance->mpv) { delete instance; return 0; }
     return static_cast<jlong>(reinterpret_cast<intptr_t>(instance));
