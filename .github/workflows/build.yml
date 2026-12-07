@@ -86,7 +86,7 @@ jobs:
           fi
           keytool -list -keystore "$RUNNER_TEMP/mpm-player-release.jks" -storepass "$MPM_KEYSTORE_PASSWORD" -alias "$MPM_KEY_ALIAS"
 
-      - name: Compilar MPM Player con libmpv y LibVLC para emisión
+      - name: Compilar MPM Player con libmpv y DLNA
         env:
           MPM_KEYSTORE_PATH: ${{ runner.temp }}/mpm-player-release.jks
           MPM_KEYSTORE_PASSWORD: ${{ secrets.MPM_KEYSTORE_PASSWORD }}
