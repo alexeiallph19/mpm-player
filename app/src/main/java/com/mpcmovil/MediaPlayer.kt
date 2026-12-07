@@ -158,7 +158,7 @@ class MediaPlayer(
         get() = rendererPlayer?.isPlaying
             ?: (fileLoaded && !(videoView?.isPaused() ?: true))
 
-    val time: Long
+    var time: Long
         get() = rendererPlayer?.time
             ?: ((MPVLib.getPropertyDouble("time-pos") ?: 0.0) * 1000.0).toLong().coerceAtLeast(0L)
         set(value) {
@@ -170,7 +170,7 @@ class MediaPlayer(
         get() = rendererPlayer?.length
             ?: ((MPVLib.getPropertyDouble("duration") ?: 0.0) * 1000.0).toLong().coerceAtLeast(0L)
 
-    val volume: Int
+    var volume: Int
         get() = rendererPlayer?.volume ?: (MPVLib.getPropertyDouble("volume") ?: 100.0).toInt()
         set(value) {
             if (rendererPlayer != null) rendererPlayer?.volume = value
