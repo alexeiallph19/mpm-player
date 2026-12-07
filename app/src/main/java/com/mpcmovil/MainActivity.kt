@@ -2051,12 +2051,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun rebuildPlayer() {
         mediaPlayer?.stop()
-        releaseCurrentAssetDescriptor()
         if (viewsAttached) {
             mediaPlayer?.detachViews()
             viewsAttached = false
         }
         mediaPlayer?.release()
+        releaseCurrentAssetDescriptor()
+        retiredAssetDescriptors.forEach { runCatching { it.close() } }
+        retiredAssetDescriptors.clear()
         initPlayer()
     }
 
@@ -3392,6 +3394,8 @@ private fun showOsd(msg: String) {
         mediaPlayer?.stop()
         mediaPlayer?.release()
         releaseCurrentAssetDescriptor()
+        retiredAssetDescriptors.forEach { runCatching { it.close() } }
+        retiredAssetDescriptors.clear()
         dlnaController?.release()
         dlnaController = null
     }
