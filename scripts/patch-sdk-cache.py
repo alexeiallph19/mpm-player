@@ -18,11 +18,11 @@ if old_sdk in source:
 elif 'Android SDK packages already cached; skipping sdkmanager.' not in source:
     raise SystemExit("Could not safely locate sdkmanager call in pinned upstream script.")
 
-old_gas = '''$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \
+old_gas = '''$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \\
 \t-O bin/gas-preprocessor.pl
 chmod +x bin/gas-preprocessor.pl'''
 new_gas = '''if [ ! -s bin/gas-preprocessor.pl ]; then
-\t$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \
+\t$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \\
 \t\t-O bin/gas-preprocessor.pl
 else
 \techo "gas-preprocessor already cached; skipping download."
