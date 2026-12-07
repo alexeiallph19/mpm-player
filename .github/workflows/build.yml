@@ -33,6 +33,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Cache Android SDK, NDK, and Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}
+            .mpv-android/sdk
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: mpm-android-toolchain-${{ runner.os }}-sdkndk-${{ hashFiles('.mpv-android/buildscripts/include/depinfo.sh', '.mpv-android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            mpm-android-toolchain-${{ runner.os }}-sdkndk-
+
       - name: Install native build dependencies
         run: |
           sudo apt-get update
