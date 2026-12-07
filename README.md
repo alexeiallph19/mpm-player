@@ -13,20 +13,3 @@ This first APK is an **engine validation build**, not the finished MPC-QT-style 
 [MPC-QT](https://github.com/mpc-qt/mpc-qt) is the functional and visual reference. Its desktop implementation uses Qt 6 and C++ and is licensed under GPL-2.0. Qt desktop widgets are not an Android UI toolkit, so we will port compatible behavior and design patterns to native Android UI rather than attempting to embed the desktop application.
 
 The MPM project is distributed under GPL-2.0. Third-party components retain their own licenses; see `THIRD_PARTY_NOTICES.md` and the in-app license assets.
-
-## Build
-
-GitHub Actions builds ARMv7a and ARM64 native libraries and packages a universal APK. The workflow expects the existing repository signing secrets:
-- `MPM_KEYSTORE_BASE64`
-- `MPM_KEYSTORE_PASSWORD`
-- `MPM_KEY_ALIAS`
-- `MPM_KEY_PASSWORD`
-
-The APK is signed with the MPM release keystore so it can be installed as an update when the existing app has the same signing certificate.
-
-## Scope of this first test
-
-- Single playback engine: libmpv.
-- Android minimum version inherited from the Android integration (Android 6+).
-- ARMv7a and ARM64 in the universal APK.
-- No LibVLC and no DLNA in this first playback validation build.
