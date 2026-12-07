@@ -21,7 +21,7 @@ class MpmMpvVideoView(
         option("vo", "gpu")
         option("gpu-context", "android")
         option("opengl-es", "yes")
-        option("hwdec", if (hardwareDecoding) "mediacodec-copy" else "no")
+        option("hwdec", if (hardwareDecoding) "mediacodec,mediacodec-copy" else "no")
         option("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1")
         option("ao", "audiotrack,opensles")
         option("profile", "fast")
@@ -75,8 +75,10 @@ class MpmMpvVideoView(
     private var pendingPath: String? = null
 
     override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+        android.util.Log.i("MPM_MPV_SURFACE", "surfaceCreated valid=${holder.surface?.isValid}")
         super.surfaceCreated(holder)
         surfaceAttached = holder.surface?.isValid == true
+        android.util.Log.i("MPM_MPV_SURFACE", "surface attached=$surfaceAttached")
         val queued = pendingPath
         if (surfaceAttached && queued != null) {
             pendingPath = null
@@ -85,6 +87,7 @@ class MpmMpvVideoView(
     }
 
     override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
+        android.util.Log.i("MPM_MPV_SURFACE", "surfaceDestroyed")
         surfaceAttached = false
         super.surfaceDestroyed(holder)
     }
@@ -106,8 +109,8 @@ class MpmMpvVideoView(
     }
 
     private fun loadNow(path: String) {
-        val result = MPVLib.command(arrayOf("loadfile", path, "replace"))
-        android.util.Log.i("MPM_MPV", "loadfile enviado; resultado=$result")
+        android.util.Log.i("MPM_MPV", "loadfile path=$path surface=${holder.surface?.isValid}")
+        MPVLib.command(arrayOf("loadfile", path, "replace"))
     }
 
     fun seekTo(milliseconds: Long) {
