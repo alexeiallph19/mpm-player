@@ -18,20 +18,22 @@ if old_sdk in source:
 elif 'Android SDK packages already cached; skipping sdkmanager.' not in source:
     raise SystemExit("Could not safely locate sdkmanager call in pinned upstream script.")
 
-old_gas = '''$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \\
-\t-O bin/gas-preprocessor.pl
-chmod +x bin/gas-preprocessor.pl'''
-new_gas = '''if [ ! -s bin/gas-preprocessor.pl ]; then
-\t$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \\
-\t\t-O bin/gas-preprocessor.pl
-else
+url = '$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl"'
+if 'gas-preprocessor already cached; skipping download.' not in source:
+    start = source.find(url)
+    if start < 0:
+        raise SystemExit("Could not locate gas-preprocessor download URL.")
+    end_marker = 'chmod +x bin/gas-preprocessor.pl'
+    end = source.find(end_marker, start)
+    if end < 0:
+        raise SystemExit("Could not locate gas-preprocessor chmod command.")
+    download_block = source[start:end]
+    guarded = '''if [ ! -s bin/gas-preprocessor.pl ]; then
+''' + download_block + '''else
 \techo "gas-preprocessor already cached; skipping download."
 fi
-chmod +x bin/gas-preprocessor.pl'''
-if old_gas in source:
-    source = source.replace(old_gas, new_gas, 1)
-elif 'gas-preprocessor already cached; skipping download.' not in source:
-    raise SystemExit("Could not safely locate gas-preprocessor download in pinned upstream script.")
+'''
+    source = source[:start] + guarded + source[end:]
 
 script.write_text(source, encoding="utf-8")
 print("Cached SDK package and gas-preprocessor checks are ready.")
