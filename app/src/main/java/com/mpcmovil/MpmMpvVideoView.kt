@@ -19,7 +19,11 @@ class MpmMpvVideoView(
 
     override fun initOptions() {
         option("vo", "gpu")
+        option("gpu-context", "android")
+        option("opengl-es", "yes")
         option("hwdec", if (hardwareDecoding) "mediacodec-copy" else "no")
+        option("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1")
+        option("ao", "audiotrack,opensles")
         option("profile", "fast")
         option("volume-max", "200")
         option("video-sync", "audio")
@@ -65,12 +69,45 @@ class MpmMpvVideoView(
     fun loadUri(uri: Uri) = loadPath(uri.toString())
 
     /** Load a filesystem path, including /proc/self/fd/N for an open SAF descriptor. */
-    fun loadPath(path: String) {
-        if (holder.surface?.isValid == true) {
-            MPVLib.command(arrayOf("loadfile", path, "replace"))
-        } else {
-            playFile(path)
+    @Volatile
+    private var surfaceAttached = false
+
+    private var pendingPath: String? = null
+
+    override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+        super.surfaceCreated(holder)
+        surfaceAttached = holder.surface?.isValid == true
+        val queued = pendingPath
+        if (surfaceAttached && queued != null) {
+            pendingPath = null
+            loadNow(queued)
         }
+    }
+
+    override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
+        surfaceAttached = false
+        super.surfaceDestroyed(holder)
+    }
+
+    /**
+     * Queue a file until libmpv has an attached Android surface. SurfaceHolder.surface
+     * can remain valid briefly while SurfaceView is being hidden or recreated, so
+     * checking isValid alone is not sufficient to decide whether rendering is ready.
+     */
+    @Synchronized
+    fun loadPath(path: String) {
+        if (surfaceAttached && holder.surface?.isValid == true) {
+            pendingPath = null
+            loadNow(path)
+        } else {
+            pendingPath = path
+            android.util.Log.d("MPM_MPV", "Archivo en espera de superficie: $path")
+        }
+    }
+
+    private fun loadNow(path: String) {
+        val result = MPVLib.command(arrayOf("loadfile", path, "replace"))
+        android.util.Log.i("MPM_MPV", "loadfile enviado; resultado=$result")
     }
 
     fun seekTo(milliseconds: Long) {
