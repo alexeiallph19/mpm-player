@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import `is`.xyz.mpv.BaseMPVView
 import `is`.xyz.mpv.MPVLib
-import is.xyz.mpv.MPVLib
 
 /**
  * MPM Player's libmpv video surface.
