@@ -39,7 +39,7 @@ c = '$CC'
 cpp = '$CXX'
 ar = '$AR'
 strip = '$STRIP'
-'pkg-config' = 'pkg-config'
+pkgconfig = 'pkg-config'
 
 [host_machine]
 system = 'android'
