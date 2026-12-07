@@ -1,12 +1,12 @@
 #include <jni.h>
 #include <android/log.h>
 #include <GLES2/gl2.h>
+#include <EGL/egl.h>
 #include <mpv/client.h>
 #include <mpv/render.h>
 #include <mpv/render_gl.h>
+#include <libavcodec/jni.h>
 #include <cstdint>
-#include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -19,6 +19,9 @@ struct MpmInstance {
     jobject renderTarget = nullptr;
     jmethodID requestRender = nullptr;
 };
+
+static jobject g_android_context = nullptr;
+static bool g_jni_ready = false;
 
 static MpmInstance* fromHandle(jlong value) {
     return reinterpret_cast<MpmInstance*>(static_cast<intptr_t>(value));
@@ -69,6 +72,15 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_com_mpmplayer_android_engine_MpmEngine_nativeCreate(JNIEnv* env, jclass, jobject context) {
     auto* instance = new MpmInstance();
     env->GetJavaVM(&instance->vm);
+    if (!g_jni_ready) {
+        int vm_result = av_jni_set_java_vm(instance->vm, nullptr);
+        g_android_context = env->NewGlobalRef(context);
+        int ctx_result = av_jni_set_android_app_ctx(g_android_context, nullptr);
+        if (vm_result < 0 || ctx_result < 0) {
+            LOGE("Could not register Android JNI context: vm=%d context=%d", vm_result, ctx_result);
+        }
+        g_jni_ready = true;
+    }
     instance->mpv = mpv_create();
     if (!instance->mpv) { delete instance; return 0; }
     return static_cast<jlong>(reinterpret_cast<intptr_t>(instance));
@@ -198,12 +210,10 @@ Java_com_mpmplayer_android_engine_MpmEngine_nativeInitializeRenderer(JNIEnv*, jc
 extern "C" JNIEXPORT void JNICALL
 Java_com_mpmplayer_android_engine_MpmEngine_nativeRenderFrame(JNIEnv*, jclass, jlong h) {
     auto* i = fromHandle(h); if (!i || !i->render) return;
-    GLint fbo = 0, width = 0, height = 0;
+    GLint fbo = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
-    glGetIntegerv(GL_VIEWPORT, (GLint[4]){0,0,0,0});
     GLint viewport[4] = {0,0,0,0}; glGetIntegerv(GL_VIEWPORT, viewport);
-    width = viewport[2]; height = viewport[3];
-    mpv_opengl_fbo target = { fbo, width, height, 0 };
+    mpv_opengl_fbo target = { fbo, viewport[2], viewport[3], 0 };
     int flip = 1;
     mpv_render_param params[] = {
         { MPV_RENDER_PARAM_OPENGL_FBO, &target },

@@ -2,10 +2,8 @@ package com.mpmplayer.android.engine
 
 import android.content.Context
 import android.net.Uri
-import android.os.ParcelFileDescriptor
-import android.view.Surface
 import android.opengl.GLSurfaceView
-import java.io.Closeable
+import android.os.ParcelFileDescriptor
 
 object MpmEngine {
     private var handle: Long = 0L
@@ -43,6 +41,7 @@ object MpmEngine {
             next.close()
             throw error
         }
+        // Keep the descriptor open for the entire demux session.
         previous?.close()
     }
 
