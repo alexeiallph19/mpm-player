@@ -48,7 +48,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           meson --version
 
-      - name: Compilar libmpv para cuatro arquitecturas
+      - name: Compilar libmpv para ARMv7a y ARM64
         env:
           MPV_ANDROID_DIR: .mpv-android
         run: bash scripts/build-mpv-native.sh
