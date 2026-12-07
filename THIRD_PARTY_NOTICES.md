@@ -45,7 +45,7 @@ Componentes nativos y licencias declaradas por sus proyectos upstream:
 - Lua: MIT.
 - libplacebo: LGPL-2.1-or-later.
 - curl: MIT.
-- Kotlin standard library, AndroidX, Material Components y NanoHTTPD: Apache-2.0.
+- Kotlin standard library, AndroidX, Material Components y NanoHTTPD: BSD-3-Clause.
 
 Los textos de licencia de las fuentes nativas descargadas se copian automáticamente a `app/src/main/assets/licenses/native/` durante la compilación. El texto MIT de los puentes Kotlin de mpv-android se incluye por separado en `licenses/MPV-ANDROID-MIT.txt`. El código fuente MPM continúa identificado como GPL-2.0-or-later. El paquete binario que incluye FFmpeg/Mbed TLS 3 se distribuye bajo GPL-3.0-or-later; ambos textos se incluyen en la aplicación.
 
