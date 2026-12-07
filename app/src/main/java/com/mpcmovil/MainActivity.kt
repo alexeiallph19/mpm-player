@@ -134,7 +134,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnScreenshotFloat: ImageButton
     private lateinit var volumeSeekBar: SeekBar
     // FPS de interfaz medidos por frames completados de la ventana (no Hz nominales).
-    private var lastDisplayedPictures = -1
+    private var lastDisplayedPictures = -1L
     private var lastVideoStatsAt = 0L
     private var measuredVideoFps = -1f
     private var appFrameCount = 0
