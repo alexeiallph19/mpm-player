@@ -29,7 +29,7 @@ if "jniLibs.srcDirs = ['src/main/libs']" not in g:
         raise SystemExit("Could not find the upstream ABI splits block.")
     g = g.replace(marker, "\n    sourceSets { main { jniLibs.srcDirs = ['src/main/libs'] } }\n" + marker, 1)
 g = re.sub(r"(?m)^\s*versionCode\s+\d+\s*$", "        versionCode 24", g)
-g = re.sub(r'(?m)^\s*versionName\s+.*
+g = re.sub(r'(?m)^\s*versionName\s+.*$', '        versionName "0.1.0-MPM"', g)
 gradle.write_text(g, encoding="utf-8")
 
 s = strings.read_text(encoding="utf-8")
