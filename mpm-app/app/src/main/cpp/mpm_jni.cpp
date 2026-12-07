@@ -1,9 +1,12 @@
 #include <jni.h>
 #include <android/log.h>
 #include <GLES2/gl2.h>
+#include <EGL/egl.h>
 #include <mpv/client.h>
 #include <mpv/render.h>
 #include <mpv/render_gl.h>
+#include <libavcodec/jni.h>
+#include <cstdint>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -11,6 +14,9 @@
 #include <vector>
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "MPMEngine", __VA_ARGS__)
+
+static jobject g_android_context = nullptr;
+static bool g_jni_ready = false;
 
 struct MpmInstance {
     mpv_handle* mpv = nullptr;
@@ -69,6 +75,13 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_com_mpmplayer_android_engine_MpmEngine_nativeCreate(JNIEnv* env, jclass, jobject context) {
     auto* instance = new MpmInstance();
     env->GetJavaVM(&instance->vm);
+    if (!g_jni_ready) {
+        int vm_result = av_jni_set_java_vm(instance->vm, nullptr);
+        g_android_context = env->NewGlobalRef(context);
+        int ctx_result = av_jni_set_android_app_ctx(g_android_context, nullptr);
+        if (vm_result < 0 || ctx_result < 0) LOGE("Android JNI registration failed: vm=%d context=%d", vm_result, ctx_result);
+        g_jni_ready = true;
+    }
     instance->mpv = mpv_create();
     if (!instance->mpv) { delete instance; return 0; }
     return static_cast<jlong>(reinterpret_cast<intptr_t>(instance));
