@@ -37,8 +37,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
-            ${{ env.ANDROID_HOME }}
-            .mpv-android/sdk
+            .mpv-android/buildscripts/sdk
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: mpm-android-toolchain-${{ runner.os }}-sdkndk-${{ hashFiles('.mpv-android/buildscripts/include/depinfo.sh', '.mpv-android/gradle/wrapper/gradle-wrapper.properties') }}
@@ -67,6 +66,7 @@ jobs:
       - name: Download Android SDK, NDK, and native sources
         working-directory: .mpv-android
         env:
+          ANDROID_HOME: ""
           CACHE_MODE: folder
           CACHE_FOLDER: ${{ github.workspace }}/.mpv-android/gh-cache
         run: buildscripts/include/ci.sh install
