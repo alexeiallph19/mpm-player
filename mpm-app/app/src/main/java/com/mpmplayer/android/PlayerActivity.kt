@@ -30,6 +30,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private var initialized = false
     private var surfaceReady = false
     private var seeking = false
+    private var resumeApplied = false
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
 
@@ -38,6 +39,16 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             if (initialized && !seeking) {
                 val pos = MPVLib.getPropertyDouble("time-pos") ?: 0.0
                 val dur = MPVLib.getPropertyDouble("duration") ?: 0.0
+                if (!resumeApplied && dur > 0.0) {
+                    resumeApplied = true
+                    val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+                    if (prefs.getBoolean("resume", true)) {
+                        val saved = prefs.getFloat("resume:${mediaUri}", 0f).toDouble()
+                        if (saved > 5.0 && saved < dur - 10.0) {
+                            MPVLib.command(arrayOf("seek", saved.toString(), "absolute"))
+                        }
+                    }
+                }
                 position.text = time(pos)
                 duration.text = time(dur)
                 seek.max = dur.toInt().coerceAtLeast(1)
@@ -50,7 +61,11 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        val preferences = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        requestedOrientation = if (preferences.getBoolean("rotate", true))
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        if (preferences.getBoolean("keep_screen", true)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN
             or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -166,8 +181,12 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
             val lang = MPVLib.getPropertyString("track-list/$i/lang") ?: ""
             val name = MPVLib.getPropertyString("track-list/$i/title") ?: ""
+            val codec = MPVLib.getPropertyString("track-list/$i/codec") ?: ""
+            val channels = MPVLib.getPropertyInt("track-list/$i/demux-channel-count")
+            val isDefault = MPVLib.getPropertyBoolean("track-list/$i/default") == true
             ids.add(id)
-            names.add(listOf("Pista $id", lang, name).filter { it.isNotBlank() }.joinToString(" · "))
+            val details = listOf("Pista $id", lang, name, codec, channels?.let { "${it}ch" }, if (isDefault) "Predeterminada" else null)
+            names.add(details.filterNotNull().filter { it.isNotBlank() }.joinToString(" · "))
         }
         if (kind == "sub") { ids.add(0, -1); names.add(0, "Desactivar subtítulos") }
         if (names.isEmpty()) { names.add("No hay pistas disponibles"); ids.add(-999) }
@@ -180,14 +199,27 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     private fun showPlayerMenu() {
-        val items = arrayOf("Configuración", "Pantalla completa", "Salir")
+        val items = arrayOf("Velocidad de reproducción", "Configuración", "Pantalla completa", "Salir")
         AlertDialog.Builder(this).setItems(items) { _, which ->
             when (which) {
-                0 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
-                1 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                2 -> finish()
+                0 -> showPlaybackSpeed()
+                1 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                2 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                3 -> finish()
             }
         }.show()
+    }
+
+    private fun showPlaybackSpeed() {
+        val speeds = doubleArrayOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+        val labels = speeds.map { "${it}×" }.toTypedArray()
+        val current = MPVLib.getPropertyDouble("speed") ?: 1.0
+        val selected = speeds.indices.minByOrNull { kotlin.math.abs(speeds[it] - current) } ?: 2
+        AlertDialog.Builder(this).setTitle("Velocidad")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                MPVLib.setPropertyDouble("speed", speeds[which])
+                dialog.dismiss()
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun label(value: String) = TextView(this).apply { text = value; setTextColor(-1); textSize = 11f; setPadding(dp(5), 0, dp(5), 0) }
@@ -211,6 +243,15 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     override fun onDestroy() {
         handler.removeCallbacks(updater)
         if (initialized) {
+            try {
+                val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+                if (prefs.getBoolean("resume", true)) {
+                    val current = MPVLib.getPropertyDouble("time-pos") ?: 0.0
+                    if (current > 0.0) prefs.edit().putFloat("resume:${mediaUri}", current.toFloat()).apply()
+                } else {
+                    prefs.edit().remove("resume:${mediaUri}").apply()
+                }
+            } catch (_: Exception) {}
             try {
                 if (surfaceReady) {
                     MPVLib.setOptionString("force-window", "no")
