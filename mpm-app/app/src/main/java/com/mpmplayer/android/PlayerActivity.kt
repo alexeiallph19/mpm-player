@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
@@ -15,11 +17,10 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.mpmplayer.android.engine.MpmEngine
-import com.mpmplayer.android.engine.MpmVideoSurface
 import java.util.Locale
 
-class PlayerActivity : AppCompatActivity() {
-    private lateinit var surface: MpmVideoSurface
+class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
+    private lateinit var surface: SurfaceView
     private lateinit var controls: LinearLayout
     private lateinit var title: TextView
     private lateinit var position: TextView
@@ -27,6 +28,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var seek: SeekBar
     private lateinit var play: Button
     private var initialized = false
+    private var surfaceReady = false
     private var seeking = false
     private var resumeApplied = false
     private val handler = Handler(Looper.getMainLooper())
@@ -72,15 +74,15 @@ class PlayerActivity : AppCompatActivity() {
             or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        initializeEngine()
         buildPlayerUi()
-        MpmEngine.loadUri(this, mediaUri)
+        initializeEngine()
+        surface.holder.addCallback(this)
         handler.post(updater)
     }
 
     private fun buildPlayerUi() {
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
-        surface = MpmVideoSurface(this)
+        surface = SurfaceView(this)
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -135,10 +137,11 @@ class PlayerActivity : AppCompatActivity() {
     private fun initializeEngine() {
         MpmEngine.create(applicationContext)
         MpmEngine.setOptionString("config", "no")
-        MpmEngine.setOptionString("vo", "libmpv")
+        MpmEngine.setOptionString("vo", "gpu")
+        MpmEngine.setOptionString("gpu-context", "android")
         MpmEngine.setOptionString("opengl-es", "yes")
-                MpmEngine.setOptionString("hwdec", if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no")
-        MpmEngine.setOptionString("ao", "audiotrack")
+        MpmEngine.setOptionString("hwdec", if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no")
+        MpmEngine.setOptionString("ao", "audiotrack,opensles")
         MpmEngine.setOptionString("input-default-bindings", "no")
         MpmEngine.setOptionString("osc", "no")
         MpmEngine.setOptionString("osd-level", "0")
@@ -146,6 +149,26 @@ class PlayerActivity : AppCompatActivity() {
         MpmEngine.setOptionString("save-position-on-quit", "no")
         MpmEngine.init()
         initialized = true
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        if (!initialized) return
+        MpmEngine.attachSurface(holder.surface)
+        surfaceReady = true
+        MpmEngine.setOptionString("force-window", "yes")
+        MpmEngine.command(arrayOf("loadfile", mediaUri.toString(), "replace"))
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (initialized) MpmEngine.setPropertyString("android-surface-size", "${width}x${height}")
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        if (initialized && surfaceReady) {
+            MpmEngine.setOptionString("force-window", "no")
+            MpmEngine.detachSurface()
+            surfaceReady = false
+        }
     }
 
     private fun showTracks(kind: String) {
@@ -217,16 +240,6 @@ class PlayerActivity : AppCompatActivity() {
     }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    override fun onResume() {
-        super.onResume()
-        if (::surface.isInitialized) surface.onResume()
-    }
-
-    override fun onPause() {
-        if (::surface.isInitialized) surface.onPause()
-        super.onPause()
-    }
-
     override fun onDestroy() {
         handler.removeCallbacks(updater)
         if (initialized) {
@@ -237,6 +250,13 @@ class PlayerActivity : AppCompatActivity() {
                     if (current > 0.0) prefs.edit().putFloat("resume:${mediaUri}", current.toFloat()).apply()
                 } else {
                     prefs.edit().remove("resume:${mediaUri}").apply()
+                }
+            } catch (_: Exception) {}
+            try {
+                if (surfaceReady) {
+                    MpmEngine.setOptionString("force-window", "no")
+                    MpmEngine.detachSurface()
+                    surfaceReady = false
                 }
             } catch (_: Exception) {}
             try { MpmEngine.destroy() } catch (_: Exception) {}

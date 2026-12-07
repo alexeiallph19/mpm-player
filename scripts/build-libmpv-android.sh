@@ -34,7 +34,6 @@ cpu = '$CPU'
 endian = 'little'
 [properties]
 needs_exe_wrapper = true
-sys_root = '$SYSROOT'
 [built-in options]
 c_args = ['-fPIC']
 cpp_args = ['-fPIC']
@@ -44,6 +43,7 @@ EOF
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
 export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
 export PKG_CONFIG_ALLOW_CROSS=1
+export PKG_CONFIG_ALL_STATIC=1
 clone_tag() {
   local url="$1" tag="$2" dir="$3"
   if [ ! -d "$dir/.git" ]; then git clone --depth 1 --branch "$tag" "$url" "$dir"; fi
@@ -85,7 +85,7 @@ meson_build "$WORK/mpv" -Dlibmpv=true -Dcplayer=false -Dbuild-date=false -Dtests
   -Dlua=disabled -Djavascript=disabled -Duchardet=disabled -Dlibarchive=disabled \
   -Ddrm=disabled -Dwayland=disabled -Dx11=disabled -Dlibavdevice=disabled \
   -Dopensles=enabled -Degl-android=enabled -Dandroid-media-ndk=enabled \
-  -Dgl=enabled -Dplain-gl=enabled -Dvulkan=disabled
+  -Dgl=enabled -Dplain-gl=enabled -Dvulkan=disabled -Ddefault_library=shared
 test -f "$PREFIX/lib/libmpv.so"
 mkdir -p "$PREFIX/include/mpv" "$PREFIX/include/libavcodec"
 cp "$WORK/mpv/include/mpv/"*.h "$PREFIX/include/mpv/"
