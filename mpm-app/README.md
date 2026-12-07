@@ -29,4 +29,4 @@ Consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y [SOURCE_CODE.md](SOU
 
 ## Estado
 
-Esta es una reconstrucción en desarrollo. La compilación automatizada y las pruebas de reproducción en dispositivos ARM son necesarias antes de considerar un APK apto para instalar. No se debe asumir compatibilidad final hasta que la compilación, la firma, los ABI y la reproducción real hayan sido verificados.
+El workflow prepara un APK de tipo release, lo firma con la clave de MPM y comprueba el identificador del paquete, Android mínimo y las bibliotecas nativas ARMv7a/ARM64 antes de publicar el artefacto de prueba.\n\nEsta es una reconstrucción en desarrollo. Las pruebas reales de reproducción en dispositivos ARM siguen siendo necesarias antes de considerar el reproductor terminado. No se debe instalar el APK hasta que la compilación, la firma, los ABI y la reproducción real hayan sido verificados.
