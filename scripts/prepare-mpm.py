@@ -9,6 +9,13 @@ if len(sys.argv) != 2:
     raise SystemExit("usage: prepare-mpm.py PATH_TO_MPV_ANDROID")
 
 root = Path(sys.argv[1]).resolve()
+settings = root / "settings.gradle"
+if not settings.is_file():
+    raise SystemExit(f"Required upstream settings file is missing: {settings}")
+settings_text = settings.read_text(encoding="utf-8")
+if "rootProject.name" not in settings_text:
+    settings.write_text("rootProject.name = 'mpv-android'\\n" + settings_text, encoding="utf-8")
+
 gradle = root / "app/build.gradle"
 manifest = root / "app/src/main/AndroidManifest.xml"
 strings = root / "app/src/main/res/values/strings.xml"
