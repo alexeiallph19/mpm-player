@@ -30,7 +30,7 @@ jobs:
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.3.1'
+          gradle-version: '9.4.1'
       - name: Install NDK and CMake
         run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Build libmpv directly from upstream source
@@ -43,6 +43,8 @@ jobs:
           cp out/${{ matrix.abi }}/lib/libmpv.so mpm-app/app/src/main/jniLibs/${{ matrix.abi }}/
           mkdir -p mpm-app/app/src/main/third_party/libmpv/include/mpv
           cp out/${{ matrix.abi }}/include/mpv/*.h mpm-app/app/src/main/third_party/libmpv/include/mpv/
+          mkdir -p mpm-app/app/src/main/third_party/ffmpeg/include/libavcodec
+          cp out/${{ matrix.abi }}/include/libavcodec/jni.h mpm-app/app/src/main/third_party/ffmpeg/include/libavcodec/
       - name: Build MPM Android app and its own JNI
         run: |
           cd mpm-app
