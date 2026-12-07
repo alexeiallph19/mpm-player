@@ -1,15 +1,21 @@
 # MPM Player
 
-MPM Player is being rebuilt on Android around **one playback engine: libmpv**.
+MPM Player is an independent Android media player built around libmpv as its internal playback engine.
 
-## First playback build
+## Architecture
+- Native Android application and UI written specifically for MPM Player.
+- Original Kotlin/JNI integration maintained in this repository.
+- libmpv is built from its upstream source with Android NDK toolchains and separately pinned multimedia dependencies.
+- No source code, JNI bridge, player components, build scripts, or resources are taken from mpv-android.
 
-The clean branch `rebuild/mpv-clean` builds a test version using the Android integration from [mpv-android](https://github.com/mpv-android/mpv-android), pinned to commit `2353421a51399e751780e90ef594dd72f781ef26`. It is used because it already contains the JNI bridge, native build scripts, Android video surface lifecycle, and proven libmpv integration.
+## Platform goals
+- Android 11 and newer.
+- ARMv7a and ARM64.
+- Own library, settings, player controls, icons, and MPM branding.
+- MPC-HC/MPC-QT-inspired interaction patterns, implemented as an original Android interface.
 
-This first APK is an **engine validation build**, not the finished MPC-QT-style interface. Its purpose is to verify real video output, audio, MKV/content-URI playback, and repeated open/close behavior on the target phone before we customize the Android UI.
+## Licensing
+The project is distributed under GPL-2.0 as indicated by the repository LICENSE. Third-party components retain their own licenses and notices. MPC-QT is a design/behavior reference only unless a future change explicitly incorporates code from it. See THIRD_PARTY_NOTICES.md.
 
-## Design and licensing
-
-[MPC-QT](https://github.com/mpc-qt/mpc-qt) is the functional and visual reference. Its desktop implementation uses Qt 6 and C++ and is licensed under GPL-2.0. Qt desktop widgets are not an Android UI toolkit, so we will port compatible behavior and design patterns to native Android UI rather than attempting to embed the desktop application.
-
-The MPM project is distributed under GPL-2.0. Third-party components retain their own licenses; see `THIRD_PARTY_NOTICES.md` and the in-app license assets.
+## Build status
+The previous build workflow based on mpv-android has been removed. The independent native build pipeline and MPM's own JNI/rendering integration must be completed and verified before a new APK is produced. No artifact built by the removed workflow should be treated as a current MPM release.

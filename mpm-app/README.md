@@ -1,32 +1,20 @@
 # MPM Player — aplicación Android independiente
 
-MPM Player se está reconstruyendo como una aplicación Android propia. No incorpora las pantallas, el explorador, los ajustes ni los controles de mpv-android.
+MPM Player se reconstruye como una aplicación Android propia, con interfaz, biblioteca, ajustes, iconos, reproductor y puente JNI desarrollados para este proyecto.
 
 ## Identidad y plataforma
-
-- Identificador Android: `com.mpmplayer.android`
-- Nombre visible: **MPM Player**
+- Identificador: com.mpmplayer.android
+- Nombre: MPM Player
 - Android mínimo: Android 11 (API 30)
-- ABI: ARMv7a y ARM64
+- Arquitecturas previstas: ARMv7a y ARM64
 - Interfaz: Kotlin y vistas Android propias
-- Motor interno: libmpv, oculto tras un puente JNI
+- Motor interno previsto: libmpv, compilado directamente desde su código fuente oficial
 
-## Interfaz y reproducción
+## Independencia
+Este proyecto no utiliza código, clases, JNI, renderizador, recursos, scripts de compilación ni APK/AAR de mpv-android. El puente nativo de MPM y la integración de vídeo se implementarán desde cero contra la API pública de libmpv.
 
-La dirección visual es una interpretación móvil original del estilo clásico MPC-HC/MPC-QT: monocromo, controles compactos, pictogramas propios, barra de progreso y menús sencillos. No se copian pantallas, iconos, logotipos ni código de MPC-QT.
-
-La base actual incluye:
-- Inicio propio con acceso a archivos y ajustes.
-- Reproductor propio con controles de reproducción, búsqueda, audio y subtítulos.
-- Selección de pistas con información de idioma, códec, canales y pista predeterminada.
-- Control de velocidad de reproducción.
-- Preferencias de decodificación, reanudación, pantalla encendida y orientación.
-- Guardado de permisos de lectura y posición de reproducción.
-
-## Licencias y código fuente
-
-Consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y [SOURCE_CODE.md](SOURCE_CODE.md) antes de redistribuir binarios. El código y los recursos de MPM son independientes; el motor nativo y sus dependencias conservan sus licencias y avisos originales. MPC-QT se usa como referencia, no como código o recursos incorporados.
+## Diseño
+La dirección visual es una interpretación móvil original del estilo clásico MPC-HC/MPC-QT: monocromo, controles compactos, pictogramas propios, barra de progreso y menús sencillos. No se copian recursos ni código de MPC-QT.
 
 ## Estado
-
-El workflow compila la variante `assembleRelease`, firma el APK con la clave de MPM y comprueba el identificador del paquete, Android mínimo y las bibliotecas nativas ARMv7a/ARM64 antes de publicar el artefacto de prueba.\n\nEsta es una reconstrucción en desarrollo. Las pruebas reales de reproducción en dispositivos ARM siguen siendo necesarias antes de considerar el reproductor terminado. No se debe instalar el APK hasta que la compilación, la firma, los ABI y la reproducción real hayan sido verificados.
+La interfaz propia está en desarrollo. La integración anterior que dependía de mpv-android se retiró. La nueva compilación nativa de libmpv, el puente JNI de MPM y el renderizado Android independiente aún deben completarse y probarse antes de generar un APK instalable.

@@ -16,7 +16,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import is.xyz.mpv.MPVLib
+import com.mpmplayer.android.engine.MpmEngine
 import java.util.Locale
 
 class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
@@ -37,15 +37,15 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private val updater = object : Runnable {
         override fun run() {
             if (initialized && !seeking) {
-                val pos = MPVLib.getPropertyDouble("time-pos") ?: 0.0
-                val dur = MPVLib.getPropertyDouble("duration") ?: 0.0
+                val pos = MpmEngine.getPropertyDouble("time-pos") ?: 0.0
+                val dur = MpmEngine.getPropertyDouble("duration") ?: 0.0
                 if (!resumeApplied && dur > 0.0) {
                     resumeApplied = true
                     val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
                     if (prefs.getBoolean("resume", true)) {
                         val saved = prefs.getFloat("resume:${mediaUri}", 0f).toDouble()
                         if (saved > 5.0 && saved < dur - 10.0) {
-                            MPVLib.command(arrayOf("seek", saved.toString(), "absolute"))
+                            MpmEngine.command(arrayOf("seek", saved.toString(), "absolute"))
                         }
                     }
                 }
@@ -53,7 +53,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 duration.text = time(dur)
                 seek.max = dur.toInt().coerceAtLeast(1)
                 seek.progress = pos.toInt().coerceAtLeast(0)
-                play.text = if (MPVLib.getPropertyBoolean("pause") == true) "▶" else "Ⅱ"
+                play.text = if (MpmEngine.getPropertyBoolean("pause") == true) "▶" else "Ⅱ"
             }
             handler.postDelayed(this, 500)
         }
@@ -100,7 +100,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) position.text = time(value.toDouble()) }
                 override fun onStartTrackingTouch(bar: SeekBar?) { seeking = true }
                 override fun onStopTrackingTouch(bar: SeekBar?) {
-                    MPVLib.command(arrayOf("seek", bar?.progress?.toString() ?: "0", "absolute"))
+                    MpmEngine.command(arrayOf("seek", bar?.progress?.toString() ?: "0", "absolute"))
                     seeking = false
                 }
             })
@@ -110,11 +110,11 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         progressRow.addView(duration)
         controls.addView(progressRow)
         val transport = LinearLayout(this).apply { gravity = Gravity.CENTER; weightSum = 3f }
-        transport.addView(button("−10") { MPVLib.command(arrayOf("seek", "-10", "relative")) },
+        transport.addView(button("−10") { MpmEngine.command(arrayOf("seek", "-10", "relative")) },
             LinearLayout.LayoutParams(0, dp(42), 1f))
-        play = button("Ⅱ") { MPVLib.command(arrayOf("cycle", "pause")) }
+        play = button("Ⅱ") { MpmEngine.command(arrayOf("cycle", "pause")) }
         transport.addView(play, LinearLayout.LayoutParams(0, dp(42), 1f))
-        transport.addView(button("+10") { MPVLib.command(arrayOf("seek", "10", "relative")) },
+        transport.addView(button("+10") { MpmEngine.command(arrayOf("seek", "10", "relative")) },
             LinearLayout.LayoutParams(0, dp(42), 1f))
         controls.addView(transport)
 
@@ -135,55 +135,55 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
 
     private fun initializeEngine() {
-        MPVLib.create(applicationContext)
-        MPVLib.setOptionString("config", "no")
-        MPVLib.setOptionString("vo", "gpu")
-        MPVLib.setOptionString("gpu-context", "android")
-        MPVLib.setOptionString("opengl-es", "yes")
-        MPVLib.setOptionString("hwdec", if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no")
-        MPVLib.setOptionString("ao", "audiotrack,opensles")
-        MPVLib.setOptionString("input-default-bindings", "no")
-        MPVLib.setOptionString("osc", "no")
-        MPVLib.setOptionString("osd-level", "0")
-        MPVLib.setOptionString("keep-open", "yes")
-        MPVLib.setOptionString("save-position-on-quit", "no")
-        MPVLib.init()
+        MpmEngine.create(applicationContext)
+        MpmEngine.setOptionString("config", "no")
+        MpmEngine.setOptionString("vo", "gpu")
+        MpmEngine.setOptionString("gpu-context", "android")
+        MpmEngine.setOptionString("opengl-es", "yes")
+        MpmEngine.setOptionString("hwdec", if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no")
+        MpmEngine.setOptionString("ao", "audiotrack,opensles")
+        MpmEngine.setOptionString("input-default-bindings", "no")
+        MpmEngine.setOptionString("osc", "no")
+        MpmEngine.setOptionString("osd-level", "0")
+        MpmEngine.setOptionString("keep-open", "yes")
+        MpmEngine.setOptionString("save-position-on-quit", "no")
+        MpmEngine.init()
         initialized = true
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         if (!initialized) return
-        MPVLib.attachSurface(holder.surface)
+        MpmEngine.attachSurface(holder.surface)
         surfaceReady = true
-        MPVLib.setOptionString("force-window", "yes")
-        MPVLib.command(arrayOf("loadfile", mediaUri.toString(), "replace"))
+        MpmEngine.setOptionString("force-window", "yes")
+        MpmEngine.command(arrayOf("loadfile", mediaUri.toString(), "replace"))
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        if (initialized) MPVLib.setPropertyString("android-surface-size", "${width}x${height}")
+        if (initialized) MpmEngine.setPropertyString("android-surface-size", "${width}x${height}")
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         if (initialized && surfaceReady) {
-            MPVLib.setOptionString("force-window", "no")
-            MPVLib.detachSurface()
+            MpmEngine.setOptionString("force-window", "no")
+            MpmEngine.detachSurface()
             surfaceReady = false
         }
     }
 
     private fun showTracks(kind: String) {
         if (!initialized) return
-        val count = MPVLib.getPropertyInt("track-list/count") ?: 0
+        val count = MpmEngine.getPropertyInt("track-list/count") ?: 0
         val ids = mutableListOf<Int>()
         val names = mutableListOf<String>()
         for (i in 0 until count) {
-            if (MPVLib.getPropertyString("track-list/$i/type") != kind) continue
-            val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
-            val lang = MPVLib.getPropertyString("track-list/$i/lang") ?: ""
-            val name = MPVLib.getPropertyString("track-list/$i/title") ?: ""
-            val codec = MPVLib.getPropertyString("track-list/$i/codec") ?: ""
-            val channels = MPVLib.getPropertyInt("track-list/$i/demux-channel-count")
-            val isDefault = MPVLib.getPropertyBoolean("track-list/$i/default") == true
+            if (MpmEngine.getPropertyString("track-list/$i/type") != kind) continue
+            val id = MpmEngine.getPropertyInt("track-list/$i/id") ?: continue
+            val lang = MpmEngine.getPropertyString("track-list/$i/lang") ?: ""
+            val name = MpmEngine.getPropertyString("track-list/$i/title") ?: ""
+            val codec = MpmEngine.getPropertyString("track-list/$i/codec") ?: ""
+            val channels = MpmEngine.getPropertyInt("track-list/$i/demux-channel-count")
+            val isDefault = MpmEngine.getPropertyBoolean("track-list/$i/default") == true
             ids.add(id)
             val details = listOf("Pista $id", lang, name, codec, channels?.let { "${it}ch" }, if (isDefault) "Predeterminada" else null)
             names.add(details.filterNotNull().filter { it.isNotBlank() }.joinToString(" · "))
@@ -194,7 +194,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             .setItems(names.toTypedArray()) { _, which ->
                 val id = ids[which]
                 if (id == -999) return@setItems
-                MPVLib.setPropertyInt(if (kind == "audio") "aid" else "sid", id)
+                MpmEngine.setPropertyInt(if (kind == "audio") "aid" else "sid", id)
             }.show()
     }
 
@@ -213,11 +213,11 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private fun showPlaybackSpeed() {
         val speeds = doubleArrayOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
         val labels = speeds.map { "${it}×" }.toTypedArray()
-        val current = MPVLib.getPropertyDouble("speed") ?: 1.0
+        val current = MpmEngine.getPropertyDouble("speed") ?: 1.0
         val selected = speeds.indices.minByOrNull { kotlin.math.abs(speeds[it] - current) } ?: 2
         AlertDialog.Builder(this).setTitle("Velocidad")
             .setSingleChoiceItems(labels, selected) { dialog, which ->
-                MPVLib.setPropertyDouble("speed", speeds[which])
+                MpmEngine.setPropertyDouble("speed", speeds[which])
                 dialog.dismiss()
             }.setNegativeButton("Cancelar", null).show()
     }
@@ -246,7 +246,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             try {
                 val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
                 if (prefs.getBoolean("resume", true)) {
-                    val current = MPVLib.getPropertyDouble("time-pos") ?: 0.0
+                    val current = MpmEngine.getPropertyDouble("time-pos") ?: 0.0
                     if (current > 0.0) prefs.edit().putFloat("resume:${mediaUri}", current.toFloat()).apply()
                 } else {
                     prefs.edit().remove("resume:${mediaUri}").apply()
@@ -254,12 +254,12 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             } catch (_: Exception) {}
             try {
                 if (surfaceReady) {
-                    MPVLib.setOptionString("force-window", "no")
-                    MPVLib.detachSurface()
+                    MpmEngine.setOptionString("force-window", "no")
+                    MpmEngine.detachSurface()
                     surfaceReady = false
                 }
             } catch (_: Exception) {}
-            try { MPVLib.destroy() } catch (_: Exception) {}
+            try { MpmEngine.destroy() } catch (_: Exception) {}
             initialized = false
         }
         super.onDestroy()

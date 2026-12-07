@@ -1,20 +1,15 @@
 # Third-party notices
 
-## MPC-QT
+## libmpv
+Project: https://github.com/mpv-player/mpv
 
-Repository: https://github.com/mpc-qt/mpc-qt  
+MPM Player intends to build and link the upstream libmpv playback engine directly from its source. libmpv and its enabled dependencies retain their respective upstream licenses and copyright notices. The exact libmpv revision, dependency revisions, build configuration, and corresponding source must be recorded for each distributed binary.
+
+## MPC-QT
+Project: https://github.com/mpc-qt/mpc-qt  
 License: GNU General Public License, version 2.0 (GPL-2.0).
 
-MPC-QT is the product reference for MPM Player's interface and playback features. This initial Android engine-validation build does not copy MPC-QT's Qt/C++ source files. If MPC-QT source code is incorporated in a later build, the applicable GPL-2.0 notices and corresponding source obligations will be preserved.
+MPC-QT is used as a visual and behavioral reference. MPM's Android screens, controls, icons, and application code are independently implemented. No MPC-QT source files or artwork are currently incorporated.
 
 ## mpv-android
-
-Repository: https://github.com/mpv-android/mpv-android  
-Pinned revision: 2353421a51399e751780e90ef594dd72f781ef26  
-License: MIT.
-
-The initial Android integration uses the upstream MPVLib/JNI, Android surface handling, and native build system from this project. Its MIT copyright and license notice are retained in the build's in-app license assets.
-
-## libmpv and native dependencies
-
-The build uses libmpv and the native dependencies assembled by the pinned mpv-android build system. Their individual license and copyright notices are retained in the APK under `assets/licenses/native/` when present in the downloaded source trees. Each component remains under its own license; the MPM application license does not replace those terms.
+MPM Player does not use or include mpv-android source code, its JNI bridge, Android surface integration, Gradle project, build scripts, resources, or prebuilt artifacts. The previous experimental integration has been removed from this branch.

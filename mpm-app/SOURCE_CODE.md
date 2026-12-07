@@ -1,13 +1,13 @@
-# Corresponding source and build information
+# Código fuente correspondiente
 
-MPM Player's source code and Android build scripts are published in this repository. The standalone native-engine workflow is:
+El código de la aplicación MPM y sus herramientas de compilación se publican en este repositorio.
 
-- Workflow: [../.github/workflows/build-standalone.yml](../.github/workflows/build-standalone.yml)
-- Native builder: mpv-android commit `2353421a51399e751780e90ef594dd72f781ef26`
-- Upstream source: https://github.com/mpv-android/mpv-android/tree/2353421a51399e751780e90ef594dd72f781ef26
-- Native dependency retrieval and build scripts: `buildscripts/` in that pinned source tree
-- MPM native packaging script: [../scripts/package-native-libs.py](../scripts/package-native-libs.py)
+El motor se integrará directamente desde el proyecto oficial:
+- Proyecto: https://github.com/mpv-player/mpv
+- API pública: libmpv/client.h y libmpv/render.h
+- Integración Android: puente JNI y renderizador EGL/Android propios de MPM.
+- Toolchain: Android SDK y NDK oficiales.
 
-The workflow builds the native libraries from source; it does not download a prebuilt MPM APK or copy an upstream mpv-android APK into this app. The exact dependency revisions are selected by the pinned upstream build scripts and must be kept with the source revision used for each distributed binary.
+Antes de distribuir un APK se documentarán aquí la revisión exacta de mpv, las revisiones de FFmpeg y demás dependencias nativas, los parches aplicados, las opciones de configuración y los scripts completos usados para compilar. También se publicará el código fuente correspondiente y los avisos exigidos por cada licencia copyleft.
 
-For any binary release that includes copyleft-licensed native components, the release must be accompanied by the complete corresponding source for those exact components, their applicable notices and licenses, and the scripts used to control compilation and installation, as required by each component's license. This file records the upstream pin and build entry points; it is not a claim that a source archive has already been attached to every release.
+No se reutilizarán los scripts ni la integración de mpv-android.
