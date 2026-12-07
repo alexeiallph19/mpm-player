@@ -1,0 +1,208 @@
+package com.mpmplayer.android
+
+import android.content.pm.ActivityInfo
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import is.xyz.mpv.MPVLib
+import java.util.Locale
+
+class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
+    private lateinit var surface: SurfaceView
+    private lateinit var controls: LinearLayout
+    private lateinit var title: TextView
+    private lateinit var position: TextView
+    private lateinit var duration: TextView
+    private lateinit var seek: SeekBar
+    private lateinit var play: Button
+    private var initialized = false
+    private var surfaceReady = false
+    private var seeking = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
+
+    private val updater = object : Runnable {
+        override fun run() {
+            if (initialized && !seeking) {
+                val pos = MPVLib.getPropertyDouble("time-pos") ?: 0.0
+                val dur = MPVLib.getPropertyDouble("duration") ?: 0.0
+                position.text = time(pos)
+                duration.text = time(dur)
+                seek.max = dur.toInt().coerceAtLeast(1)
+                seek.progress = pos.toInt().coerceAtLeast(0)
+                play.text = if (MPVLib.getPropertyBoolean("pause") == true) "▶" else "Ⅱ"
+            }
+            handler.postDelayed(this, 500)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        buildPlayerUi()
+        initializeEngine()
+        surface.holder.addCallback(this)
+        handler.post(updater)
+    }
+
+    private fun buildPlayerUi() {
+        val root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
+        surface = SurfaceView(this)
+        root.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setBackgroundColor(0x99000000.toInt())
+        }
+        title = TextView(this).apply { setTextColor(-1); textSize = 14f; maxLines = 1 }
+        controls.addView(title)
+        val progressRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        position = label("00:00")
+        duration = label("00:00")
+        seek = SeekBar(this).apply {
+            max = 1
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) position.text = time(value.toDouble()) }
+                override fun onStartTrackingTouch(bar: SeekBar?) { seeking = true }
+                override fun onStopTrackingTouch(bar: SeekBar?) {
+                    MPVLib.command(arrayOf("seek", bar?.progress?.toString() ?: "0", "absolute"))
+                    seeking = false
+                }
+            })
+        }
+        progressRow.addView(position)
+        progressRow.addView(seek, LinearLayout.LayoutParams(0, dp(34), 1f))
+        progressRow.addView(duration)
+        controls.addView(progressRow)
+        val buttons = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        play = button("Ⅱ") { MPVLib.command(arrayOf("cycle", "pause")) }
+        buttons.addView(button("−10") { MPVLib.command(arrayOf("seek", "-10", "relative")) })
+        buttons.addView(play)
+        buttons.addView(button("+10") { MPVLib.command(arrayOf("seek", "10", "relative")) })
+        buttons.addView(button("AUDIO") { showTracks("audio") })
+        buttons.addView(button("SUB") { showTracks("sub") })
+        buttons.addView(button("⋮") { showPlayerMenu() })
+        controls.addView(buttons)
+        val lp = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+        lp.setMargins(dp(12), 0, dp(12), dp(16))
+        root.addView(controls, lp)
+        root.setOnClickListener { controls.visibility = if (controls.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+        setContentView(root)
+        title.text = mediaUri.lastPathSegment?.substringAfterLast('/') ?: "MPM Player"
+    }
+
+    private fun initializeEngine() {
+        MPVLib.create(applicationContext)
+        MPVLib.setOptionString("config", "no")
+        MPVLib.setOptionString("vo", "gpu")
+        MPVLib.setOptionString("gpu-context", "android")
+        MPVLib.setOptionString("opengl-es", "yes")
+        MPVLib.setOptionString("hwdec", if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no")
+        MPVLib.setOptionString("ao", "audiotrack,opensles")
+        MPVLib.setOptionString("input-default-bindings", "no")
+        MPVLib.setOptionString("osc", "no")
+        MPVLib.setOptionString("osd-level", "0")
+        MPVLib.setOptionString("keep-open", "yes")
+        MPVLib.setOptionString("save-position-on-quit", "no")
+        MPVLib.init()
+        initialized = true
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        if (!initialized) return
+        MPVLib.attachSurface(holder.surface)
+        surfaceReady = true
+        MPVLib.setOptionString("force-window", "yes")
+        MPVLib.command(arrayOf("loadfile", mediaUri.toString(), "replace"))
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (initialized) MPVLib.setPropertyString("android-surface-size", "${width}x${height}")
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        if (initialized && surfaceReady) {
+            MPVLib.setOptionString("force-window", "no")
+            MPVLib.detachSurface()
+            surfaceReady = false
+        }
+    }
+
+    private fun showTracks(kind: String) {
+        if (!initialized) return
+        val count = MPVLib.getPropertyInt("track-list/count") ?: 0
+        val ids = mutableListOf<Int>()
+        val names = mutableListOf<String>()
+        for (i in 0 until count) {
+            if (MPVLib.getPropertyString("track-list/$i/type") != kind) continue
+            val id = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
+            val lang = MPVLib.getPropertyString("track-list/$i/lang") ?: ""
+            val name = MPVLib.getPropertyString("track-list/$i/title") ?: ""
+            ids.add(id)
+            names.add(listOf("Pista $id", lang, name).filter { it.isNotBlank() }.joinToString(" · "))
+        }
+        if (kind == "sub") { ids.add(0, -1); names.add(0, "Desactivar subtítulos") }
+        if (names.isEmpty()) { names.add("No hay pistas disponibles"); ids.add(-999) }
+        AlertDialog.Builder(this).setTitle(if (kind == "audio") "Pista de audio" else "Subtítulos")
+            .setItems(names.toTypedArray()) { _, which ->
+                val id = ids[which]
+                if (id == -999) return@setItems
+                MPVLib.setPropertyInt(if (kind == "audio") "aid" else "sid", id)
+            }.show()
+    }
+
+    private fun showPlayerMenu() {
+        val items = arrayOf("Configuración", "Pantalla completa", "Salir")
+        AlertDialog.Builder(this).setItems(items) { _, which ->
+            when (which) {
+                0 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                1 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                2 -> finish()
+            }
+        }.show()
+    }
+
+    private fun label(value: String) = TextView(this).apply { text = value; setTextColor(-1); textSize = 11f; setPadding(dp(5), 0, dp(5), 0) }
+    private fun button(text: String, action: () -> Unit) = Button(this).apply {
+        this.text = text
+        textSize = 11f
+        isAllCaps = false
+        setTextColor(-1)
+        setBackgroundColor(0xFF222222.toInt())
+        setOnClickListener { action() }
+    }
+    private fun time(seconds: Double): String {
+        val total = seconds.toInt().coerceAtLeast(0)
+        return String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
+    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        handler.removeCallbacks(updater)
+        if (initialized) {
+            try { MPVLib.destroy() } catch (_: Exception) {}
+            initialized = false
+        }
+        super.onDestroy()
+    }
+}
