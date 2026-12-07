@@ -1258,7 +1258,6 @@ class MainActivity : AppCompatActivity() {
                 items += "Detener" to {
                     savePlaybackProgress()
                     mediaPlayer?.stop()
-                    releaseCurrentAssetDescriptor()
                     welcomeScreen.visibility = View.VISIBLE
                     renderLibrary(libraryMode)
                     txtStatus.text = "Detenido"
@@ -1955,6 +1954,8 @@ class MainActivity : AppCompatActivity() {
                     txtStatus.text = "Abriendo vídeo…"
                 }
                 MediaPlayer.Event.Playing -> {
+                    retiredAssetDescriptors.forEach { runCatching { it.close() } }
+                    retiredAssetDescriptors.clear()
                     isPreparingPlayback = false
                     Log.i("MPM_STARTUP", "Reproducción confirmada · URI=$currentUri · videoTracks=${runCatching { mediaPlayer?.videoTracks?.size ?: 0 }.getOrDefault(-1)} · audioTracks=${runCatching { mediaPlayer?.audioTracks?.size ?: 0 }.getOrDefault(-1)}")
                     isLibraryVisible = false
@@ -2142,7 +2143,7 @@ class MainActivity : AppCompatActivity() {
                 try { mediaPlayer?.stop() } catch (stopError: Exception) {
                     Log.w("MPM_PLAYER", "No se pudo detener la sesión anterior", stopError)
                 }
-                releaseCurrentAssetDescriptor()
+                // Do not close the old SAF FD until libmpv confirms the next file is loaded.
                 var displayName = "desconocido"
                 var fileSize = "desconocido"
                 val mimeType = contentResolver.getType(uri) ?: "desconocido"
@@ -2190,6 +2191,7 @@ class MainActivity : AppCompatActivity() {
                     try {
                         playbackDiagnostics = diagnostics
                         Log.d("MPM_PLAYER", diagnostics)
+                        currentAssetDescriptor?.let { retiredAssetDescriptors.add(it) }
                         currentAssetDescriptor = afd
                         afd = null
                         val player = mediaPlayer ?: throw IllegalStateException("MediaPlayer no está disponible")
@@ -2557,7 +2559,6 @@ class MainActivity : AppCompatActivity() {
     private fun stopPlaybackToLibrary() {
         savePlaybackProgress()
         mediaPlayer?.stop()
-        releaseCurrentAssetDescriptor()
         currentUri = null
         isLibraryVisible = true
         welcomeScreen.visibility = View.VISIBLE
