@@ -78,6 +78,7 @@ class MainActivity : AppCompatActivity() {
     private val playlist = mutableListOf<Uri>()
     private var playlistIndex = -1
     private var currentAssetDescriptor: AssetFileDescriptor? = null
+    private val retiredAssetDescriptors = mutableListOf<AssetFileDescriptor>()
     private var viewsAttached = false
     private var playbackDiagnostics = ""
     private var playbackEvents = mutableListOf<String>()
