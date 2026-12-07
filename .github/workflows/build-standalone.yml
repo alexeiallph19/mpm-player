@@ -1,0 +1,130 @@
+name: Build standalone MPM Player
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["rebuild/mpm-standalone"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mpm-standalone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout MPM Player
+        uses: actions/checkout@v7
+
+      - name: Checkout pinned libmpv native source
+        uses: actions/checkout@v7
+        with:
+          repository: mpv-android/mpv-android
+          ref: 2353421a51399e751780e90ef594dd72f781ef26
+          path: .mpv-android
+
+      - name: Configure Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Android SDK, NDK, and Gradle
+        id: android-toolchain-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            .mpv-android/buildscripts/sdk
+            .mpv-android/buildscripts/bin/gas-preprocessor.pl
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: mpm-android-toolchain-${{ runner.os }}-sdkndk-v1-2353421a51399e751780e90ef594dd72f781ef26
+          restore-keys: |
+            mpm-android-toolchain-${{ runner.os }}-sdkndk-v1-
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf pkgconf libtool ninja-build python3-pip gperf nasm
+          sudo pip3 install meson
+
+      - name: Export native cache key
+        run: |
+          cd .mpv-android
+          buildscripts/include/ci.sh export >> "$GITHUB_ENV"
+
+      - name: Restore native dependency cache
+        uses: actions/cache@v6
+        with:
+          path: .mpv-android/gh-cache/
+          key: mpv-standalone-${{ runner.os }}-${{ env.CACHE_IDENTIFIER }}-2353421a51399e751780e90ef594dd72f781ef26
+          restore-keys: |
+            mpv-standalone-${{ runner.os }}-${{ env.CACHE_IDENTIFIER }}-
+
+      - name: Prepare cached Android toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/patch-sdk-cache.py .mpv-android
+          python3 scripts/prepare-native-build.py .mpv-android
+
+      - name: Download Android SDK, NDK, and native sources
+        working-directory: .mpv-android
+        env:
+          ANDROID_HOME: ""
+          CACHE_MODE: folder
+          CACHE_FOLDER: ${{ github.workspace }}/.mpv-android/gh-cache
+        run: buildscripts/include/ci.sh install
+
+      - name: Build pinned libmpv native engine
+        working-directory: .mpv-android
+        env:
+          DONT_BUILD_RELEASE: "1"
+        run: buildscripts/include/ci.sh build
+
+      - name: Package native engine into standalone MPM app
+        run: python3 scripts/package-native-libs.py .mpv-android/app mpm-app
+
+      - name: Build standalone MPM Android application
+        env:
+          ANDROID_HOME: ${{ github.workspace }}/.mpv-android/buildscripts/sdk/android-sdk-linux
+          ANDROID_SDK_ROOT: ${{ github.workspace }}/.mpv-android/buildscripts/sdk/android-sdk-linux
+        run: .mpv-android/gradlew -p mpm-app --no-daemon --stacktrace assembleDebug
+
+      - name: Verify and sign standalone universal APK
+        env:
+          MPM_KEYSTORE_BASE64: ${{ secrets.MPM_KEYSTORE_BASE64 }}
+          MPM_KEYSTORE_PASSWORD: ${{ secrets.MPM_KEYSTORE_PASSWORD }}
+          MPM_KEY_ALIAS: ${{ secrets.MPM_KEY_ALIAS }}
+          MPM_KEY_PASSWORD: ${{ secrets.MPM_KEY_PASSWORD }}
+          ANDROID_HOME: ${{ github.workspace }}/.mpv-android/buildscripts/sdk/android-sdk-linux
+        run: |
+          set -euo pipefail
+          for name in MPM_KEYSTORE_BASE64 MPM_KEYSTORE_PASSWORD MPM_KEY_ALIAS MPM_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing repository secret: $name"
+              exit 1
+            fi
+          done
+          KEYSTORE="$RUNNER_TEMP/mpm-player-release.jks"
+          printf '%s' "$MPM_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$MPM_KEYSTORE_PASSWORD" -alias "$MPM_KEY_ALIAS"
+          APK="mpm-app/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias "$MPM_KEY_ALIAS" --ks-pass env:MPM_KEYSTORE_PASSWORD --key-pass env:MPM_KEY_PASSWORD --out "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk" "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk"
+          "$ANDROID_HOME/build-tools/$(basename "$(dirname "$APKSIGNER")")/aapt" dump badging "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk" | head -n 3
+
+      - name: Upload standalone MPM APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MPM-Player-Standalone-ARMv7a-ARM64
+          path: MPM-Player-standalone-universal.apk
+          if-no-files-found: error
+          retention-days: 14
