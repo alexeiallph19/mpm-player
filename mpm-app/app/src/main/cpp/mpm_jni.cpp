@@ -4,6 +4,7 @@
 #include <mpv/client.h>
 #include <mpv/render.h>
 #include <mpv/render_gl.h>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -65,7 +66,7 @@ static std::string toString(JNIEnv* env, jstring value) {
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_mpmplayer_android_engine_MpmEngine_nativeCreate(JNIEnv* env, jclass, jobject) {
+Java_com_mpmplayer_android_engine_MpmEngine_nativeCreate(JNIEnv* env, jclass, jobject context) {
     auto* instance = new MpmInstance();
     env->GetJavaVM(&instance->vm);
     instance->mpv = mpv_create();
