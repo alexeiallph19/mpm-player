@@ -35,7 +35,7 @@ jobs:
       - name: Build libmpv directly from upstream source
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-        run: bash scripts/build-libmpv-android.sh "${{ matrix.abi }}"
+        run: bash scripts/build-libmpv-ndk.sh "${{ matrix.abi }}"
       - name: Stage native engine
         run: |
           mkdir -p mpm-app/app/src/main/jniLibs/${{ matrix.abi }}
