@@ -111,6 +111,7 @@ class MediaPlayer(
     fun detachViews() {
         val view = videoView ?: return
         MPVLib.removeObserver(this)
+        runCatching { MPVLib.detachSurface() }
         runCatching { view.destroy() }
         (view.parent as? FrameLayout)?.removeView(view)
         videoView = null
