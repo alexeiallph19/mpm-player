@@ -11,7 +11,6 @@ import android.Manifest
 import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
-import android.net.wifi.WifiManager
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.TextureView
@@ -40,9 +39,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import org.videolan.libvlc.LibVLC
-import org.videolan.libvlc.RendererDiscoverer
-import org.videolan.libvlc.RendererItem
 import java.util.Locale
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -76,8 +72,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnHwSw: Button
     private lateinit var btnSpeed: Button
 
-    private var libVLC: LibVLC? = null
     private var mediaPlayer: MediaPlayer? = null
+    private var dlnaController: DlnaController? = null
     private var currentUri: Uri? = null
     private val playlist = mutableListOf<Uri>()
     private var playlistIndex = -1
@@ -124,11 +120,6 @@ class MainActivity : AppCompatActivity() {
     // 0 = normal, 1 = repetir lista, 2 = repetir vídeo, 3 = aleatorio.
     private var playbackMode = 0
     private var sleepTimerRunnable: Runnable? = null
-    private val rendererDiscoverers = mutableListOf<RendererDiscoverer>()
-    private val rendererItems = mutableListOf<RendererItem>()
-    private var multicastLock: WifiManager.MulticastLock? = null
-    private var castDialog: AlertDialog? = null
-    private var activeRendererName: String? = null
     private val screenshotRequestCode = 9041
     private var seekIntervalSeconds = 5
     private lateinit var btnScreenshotFloat: ImageButton
@@ -560,7 +551,6 @@ class MainActivity : AppCompatActivity() {
             "GNU General Public License v2" to "COPYING",
             "GNU General Public License v3" to "licenses/GPL-3.0-or-later.txt",
             "MPV-Android · MIT" to "licenses/MPV-ANDROID-MIT.txt",
-            "LibVLC · LGPL 2.1" to "licenses/LibVLC-LGPL-2.1.txt",
             "Apache License 2.0" to "licenses/Apache-2.0.txt",
             "Licencias de bibliotecas nativas" to "licenses/MPV-NATIVE-COMPONENTS.txt"
         )
@@ -824,7 +814,7 @@ class MainActivity : AppCompatActivity() {
             )),
             OptionNode("Varios", 0, "Funciones adicionales de red y reproducción.", listOf(
                 "Abrir transmisión de red" to { showNetworkStreamDialog() },
-                "Emitir a dispositivo" to { showCastDialog() },
+                "Enviar por DLNA" to { showCastDialog() },
                 "Ventana flotante (PiP)" to {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mediaPlayer?.isPlaying == true) {
                         enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build())
@@ -917,282 +907,133 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCastDialog() {
-        if (currentUri == null) {
-            Toast.makeText(this, "Primero abre un video", Toast.LENGTH_SHORT).show()
+        val uri = currentUri
+        if (uri == null) {
+            Toast.makeText(this, "Primero abre un vídeo", Toast.LENGTH_SHORT).show()
             return
         }
-
+        val controller = dlnaController ?: DlnaController(applicationContext).also { dlnaController = it }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(10), dp(18), dp(12))
+            setPadding(dp(16), dp(8), dp(16), dp(12))
             setBackgroundColor(0xFF242424.toInt())
         }
+        val status = TextView(this).apply {
+            text = "Buscando televisores DLNA en la red local…"
+            textSize = 13f
+            setTextColor(0xFFBFC6CD.toInt())
+            setPadding(0, dp(8), 0, dp(10))
+        }
+        root.addView(status)
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
         }
-        val status = TextView(this).apply {
-            text = "Buscando dispositivos compatibles en tu red…"
-            setTextColor(0xFFB9C4D0.toInt())
-            textSize = 13f
-            setPadding(0, dp(8), dp(8), dp(12))
+        val hint = TextView(this).apply {
+            text = "El teléfono y el televisor deben estar en la misma red Wi-Fi."
+            textSize = 11f
+            setTextColor(0xFFAAAAAA.toInt())
         }
-        header.addView(status, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(hint, LinearLayout.LayoutParams(0, -2, 1f))
         val refresh = Button(this).apply {
             text = "↻"
-            textSize = 20f
+            textSize = 19f
             isAllCaps = false
             minWidth = dp(44)
-            minHeight = dp(42)
-            setTextColor(0xFFE7EDF5.toInt())
-            setBackgroundColor(0xFF333333.toInt())
+            minHeight = dp(40)
         }
-        header.addView(refresh, LinearLayout.LayoutParams(dp(48), dp(42)))
+        header.addView(refresh, LinearLayout.LayoutParams(dp(48), dp(40)))
         root.addView(header)
 
-        val names = mutableListOf<String>()
-        val listView = ListView(this).apply {
-            divider = android.graphics.drawable.ColorDrawable(0xFF383838.toInt())
-            dividerHeight = dp(1)
-            cacheColorHint = android.graphics.Color.TRANSPARENT
-            isVerticalScrollBarEnabled = false
+        val devices = mutableListOf<DlnaController.Device>()
+        val labels = mutableListOf<String>()
+        val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                return (convertView as? TextView ?: TextView(this@MainActivity)).apply {
+                    text = getItem(position)
+                    textSize = 14f
+                    setTextColor(0xFFF0F3F7.toInt())
+                    setPadding(dp(14), dp(13), dp(14), dp(13))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF303030.toInt())
+                        cornerRadius = dp(9).toFloat()
+                    }
+                }
+            }
         }
         val empty = TextView(this).apply {
             text = "Buscando dispositivos…"
             gravity = android.view.Gravity.CENTER
-            setTextColor(0xFFAAAAAA.toInt())
             textSize = 13f
-            setPadding(dp(20), dp(28), dp(20), dp(28))
+            setTextColor(0xFFAAAAAA.toInt())
+            setPadding(dp(12), dp(24), dp(12), dp(24))
         }
-        val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val deviceName = getItem(position).orEmpty()
-                val row = LinearLayout(this@MainActivity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    setPadding(dp(12), dp(10), dp(12), dp(10))
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(0xFF303030.toInt())
-                        cornerRadius = dp(10).toFloat()
-                    }
-                }
-                val icon = TextView(this@MainActivity).apply {
-                    text = "▣"
-                    textSize = 22f
-                    gravity = android.view.Gravity.CENTER
-                    setTextColor(0xFFBFC6CD.toInt())
-                }
-                row.addView(icon, LinearLayout.LayoutParams(dp(42), dp(48)))
-                val labels = LinearLayout(this@MainActivity).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                }
-                labels.addView(TextView(this@MainActivity).apply {
-                    text = deviceName
-                    textSize = 14f
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setTextColor(0xFFF0F3F7.toInt())
-                    setTypeface(null, android.graphics.Typeface.BOLD)
-                })
-                labels.addView(TextView(this@MainActivity).apply {
-                    text = "Emisión a dispositivos compatibles"
-                    textSize = 11f
-                    setTextColor(0xFFB0B0B0.toInt())
-                })
-                row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(TextView(this@MainActivity).apply {
-                    text = "›"
-                    textSize = 25f
-                    setTextColor(0xFFB0B0B0.toInt())
-                })
-                return row
-            }
+        val list = ListView(this).apply {
+            divider = android.graphics.drawable.ColorDrawable(0xFF383838.toInt())
+            dividerHeight = dp(5)
+            this.adapter = adapter
+            isVerticalScrollBarEnabled = false
         }
-        listView.adapter = adapter
-        root.addView(listView, LinearLayout.LayoutParams(-1, dp(300)))
-        root.addView(empty, LinearLayout.LayoutParams(-1, dp(300)))
-        listView.emptyView = empty
+        root.addView(list, LinearLayout.LayoutParams(-1, dp(260)))
+        root.addView(empty, LinearLayout.LayoutParams(-1, dp(260)))
+        list.emptyView = empty
 
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("Reproductor de red compatible")
+            .setTitle("Enviar a televisor (DLNA)")
             .setView(root)
-            .setNeutralButton("Desconectar") { _, _ -> disconnectRenderer() }
+            .setNeutralButton("Detener emisión") { _, _ ->
+                controller.stop { _, message -> runOnUiThread { showOsd(message) } }
+            }
             .setNegativeButton("Cerrar", null)
             .create()
-        castDialog = dialog
-        dialog.setOnDismissListener {
-            stopRendererDiscovery()
-            if (castDialog === dialog) castDialog = null
-        }
 
         fun refreshDevices() {
-            stopRendererDiscovery()
-            names.clear()
+            devices.clear()
+            labels.clear()
             adapter.notifyDataSetChanged()
             empty.text = "Buscando dispositivos…"
-            status.text = "Buscando en la red local…"
-            startRendererDiscovery(status, adapter, names)
+            status.text = "Buscando televisores y reproductores DLNA…"
+            refresh.isEnabled = false
+            controller.discover { found, error ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || !dialog.isShowing) return@runOnUiThread
+                    devices.clear()
+                    devices.addAll(found)
+                    labels.addAll(found.map { it.name })
+                    adapter.notifyDataSetChanged()
+                    refresh.isEnabled = true
+                    status.text = error ?: "Dispositivos encontrados: ${found.size}"
+                    empty.text = error ?: "No se encontraron dispositivos."
+                }
+            }
         }
         refresh.setOnClickListener { refreshDevices() }
-
-        listView.setOnItemClickListener { _, _, position, _ ->
-            val item = rendererItems.getOrNull(position)
-            val player = mediaPlayer
-            if (item == null) return@setOnItemClickListener
-            if (player == null) {
-                Toast.makeText(this, "El reproductor no está disponible", Toast.LENGTH_SHORT).show()
-                return@setOnItemClickListener
-            }
-            val wasPlaying = player.isPlaying
-            status.text = "Conectando con " + item.displayName + "…"
-            listView.isEnabled = false
+        list.setOnItemClickListener { _, _, position, _ ->
+            val device = devices.getOrNull(position) ?: return@setOnItemClickListener
+            val selectedUri = currentUri ?: return@setOnItemClickListener
+            status.text = "Conectando con ${device.name}…"
+            list.isEnabled = false
             refresh.isEnabled = false
-            try {
-                if (wasPlaying) player.pause()
-                val result = player.setRenderer(item)
-                if (result == 0) {
-                    activeRendererName = item.displayName
-                    player.play()
-                    status.text = "Reproducción enviada a " + item.displayName
-                    showOsd("Emitiendo en " + item.displayName)
-                    dialog.dismiss()
-                } else {
-                    if (wasPlaying) player.play()
-                    listView.isEnabled = true
+            val title = getDisplayName(selectedUri)
+            val mime = contentResolver.getType(selectedUri) ?: "application/octet-stream"
+            controller.play(device, selectedUri, title, mime) { success, message ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    list.isEnabled = true
                     refresh.isEnabled = true
-                    status.text = "El dispositivo rechazó la conexión. Prueba otro o vuelve a buscar."
+                    status.text = message
+                    if (success) {
+                        showOsd("Enviado a ${device.name}")
+                        dialog.dismiss()
+                    } else {
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    }
                 }
-            } catch (e: Exception) {
-                Log.e("MPM_PLAYER", "Error al conectar con el dispositivo de emisión", e)
-                if (wasPlaying) {
-                    try { player.play() } catch (_: Exception) {}
-                }
-                listView.isEnabled = true
-                refresh.isEnabled = true
-                status.text = "No se pudo conectar. Comprueba que ambos estén en la misma red Wi-Fi."
             }
         }
         dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        startRendererDiscovery(status, adapter, names)
-    }
-
-    private fun startRendererDiscovery(status: TextView, adapter: ArrayAdapter<String>, names: MutableList<String>) {
-        stopRendererDiscovery()
-        val wifi = applicationContext.getSystemService(WIFI_SERVICE) as? WifiManager
-        try {
-            multicastLock = wifi?.createMulticastLock("MPMPlayerRendererDiscovery")?.apply {
-                setReferenceCounted(false)
-                acquire()
-            }
-        } catch (e: Exception) {
-            Log.w("MPM_PLAYER", "No se pudo adquirir el bloqueo multicast", e)
-        }
-        val vlc = libVLC
-        if (vlc == null) {
-            status.text = "El subsistema de emisión no está disponible"
-            return
-        }
-        try {
-            val descriptions = RendererDiscoverer.list(vlc)
-            if (descriptions.isEmpty()) {
-                status.text = "Este subsistema no ofrece servicios de descubrimiento en este dispositivo"
-                return
-            }
-            var started = 0
-            descriptions.forEach { description ->
-                val discoverer = RendererDiscoverer(vlc, description.name)
-                discoverer.setEventListener { event ->
-                    val item = event.item
-                    runOnUiThread {
-                        when (event.type) {
-                            RendererDiscoverer.Event.ItemAdded -> {
-                                if (rendererItems.none { it.name == item.name }) {
-                                    rendererItems.add(item)
-                                    names.add(item.displayName)
-                                    adapter.notifyDataSetChanged()
-                                }
-                                status.text = if (names.isEmpty()) "Buscando dispositivos…" else "Dispositivos encontrados: " + names.size
-                            }
-                            RendererDiscoverer.Event.ItemDeleted -> {
-                                val index = rendererItems.indexOfFirst { it.name == item.name }
-                                if (index >= 0) {
-                                    rendererItems.removeAt(index)
-                                    if (index < names.size) names.removeAt(index)
-                                    adapter.notifyDataSetChanged()
-                                }
-                                status.text = if (names.isEmpty()) "Buscando dispositivos compatibles…" else "Dispositivos encontrados: " + names.size
-                            }
-                        }
-                    }
-                }
-                try {
-                    if (discoverer.start()) {
-                        rendererDiscoverers.add(discoverer)
-                        started++
-                    } else {
-                        discoverer.setEventListener(null)
-                        discoverer.release()
-                    }
-                } catch (e: Exception) {
-                    discoverer.setEventListener(null)
-                    discoverer.release()
-                    Log.w("MPM_PLAYER", "No se pudo iniciar el descubrimiento " + description.name, e)
-                }
-            }
-            if (started == 0) status.text = "No se pudo iniciar la búsqueda de dispositivos"
-            else {
-                status.text = "Buscando televisores y dispositivos compatibles en la misma red…"
-                handler.postDelayed({
-                    if (dialogIsShowing(status) && names.isEmpty()) {
-                        status.text = "No se encontraron reproductores compatibles. Comprueba la misma red Wi‑Fi."
-                    }
-                }, 8000)
-            }
-        } catch (e: Exception) {
-            Log.e("MPM_PLAYER", "Error al buscar dispositivos de emisión", e)
-            status.text = "No se pudo buscar dispositivos en esta red"
-        }
-    }
-
-    private fun dialogIsShowing(status: TextView): Boolean =
-        castDialog?.isShowing == true && status.isShown
-
-    private fun stopRendererDiscovery() {
-        rendererDiscoverers.forEach { discoverer ->
-            try {
-                discoverer.stop()
-                discoverer.setEventListener(null)
-                discoverer.release()
-            } catch (e: Exception) {
-                Log.w("MPM_PLAYER", "Error al detener el descubrimiento de dispositivos", e)
-            }
-        }
-        rendererDiscoverers.clear()
-        rendererItems.clear()
-        try {
-            multicastLock?.let { if (it.isHeld) it.release() }
-        } catch (e: Exception) {
-            Log.w("MPM_PLAYER", "No se pudo liberar el bloqueo multicast", e)
-        } finally {
-            multicastLock = null
-        }
-    }
-
-    private fun disconnectRenderer() {
-        try {
-            mediaPlayer?.let { player ->
-                if (player.isPlaying) player.pause()
-                player.setRenderer(null)
-                player.play()
-            }
-            activeRendererName = null
-            showOsd("Emisión desconectada")
-        } catch (e: Exception) {
-            Log.e("MPM_PLAYER", "No se pudo desconectar el dispositivo de emisión", e)
-            Toast.makeText(this, "No se pudo desconectar el dispositivo", Toast.LENGTH_LONG).show()
-        }
+        refreshDevices()
     }
 
     private fun showNetworkStreamDialog() {
@@ -1344,7 +1185,7 @@ class MainActivity : AppCompatActivity() {
             "Biblioteca" to { welcomeScreen.visibility = View.VISIBLE; renderLibrary(libraryMode); showSystemBars() },
             "Abrir archivo…" to { pickFile() },
             "Abrir transmisión de red…" to { showNetworkStreamDialog() },
-            "Emitir a dispositivo…" to { showCastDialog() },
+            "Enviar a televisor (DLNA)…" to { showCastDialog() },
             "Ventana flotante (PiP)" to {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mediaPlayer?.isPlaying == true) {
                     enterPictureInPictureMode(
@@ -2087,19 +1928,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initPlayer() {
-        val opts = ArrayList<String>()
-        opts.add("--file-caching=2000")
-        opts.add("--network-caching=2000")
-        opts.add("--avcodec-threads=4")
-        opts.add("--avcodec-fast")
-        // LibVLC se reserva para la emisión a dispositivos; la decodificación local usa libmpv.
-        // En modo software se desactiva explícitamente la aceleración.
-        if (!isHw) {
-            opts.add("--avcodec-hw=none")
-        }
-
-        libVLC = runCatching { LibVLC(this, opts) }.onFailure { Log.w("MPM_PLAYER", "La emisión a dispositivos no está disponible", it) }.getOrNull()
-        mediaPlayer = MediaPlayer(this, libVLC, isHw)
+        mediaPlayer = MediaPlayer(this, isHw)
 
         mediaPlayer?.setEventListener { ev ->
             val eventType = ev.type
@@ -2219,9 +2048,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rebuildPlayer() {
-        stopRendererDiscovery()
-        activeRendererName = null
-        mediaPlayer?.setRenderer(null)
         mediaPlayer?.stop()
         releaseCurrentAssetDescriptor()
         if (viewsAttached) {
@@ -2229,7 +2055,6 @@ class MainActivity : AppCompatActivity() {
             viewsAttached = false
         }
         mediaPlayer?.release()
-        libVLC?.release()
         initPlayer()
     }
 
@@ -2266,7 +2091,7 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@post
                 val player = mediaPlayer ?: run {
                     isPreparingPlayback = false
-                    txtStatus.text = "El subsistema de emisión no está disponible"
+                    txtStatus.text = "El reproductor no está disponible"
                     return@post
                 }
                 if (!viewsAttached || !player.getVideoOut().areViewsAttached()) {
@@ -3562,12 +3387,11 @@ private fun showOsd(msg: String) {
 
     override fun onDestroy() {
         super.onDestroy()
-        stopRendererDiscovery()
-        mediaPlayer?.setRenderer(null)
         mediaPlayer?.stop()
         mediaPlayer?.release()
         releaseCurrentAssetDescriptor()
-        libVLC?.release()
+        dlnaController?.release()
+        dlnaController = null
     }
 
 }
