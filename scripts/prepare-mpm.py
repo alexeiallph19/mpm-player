@@ -561,4 +561,130 @@ if main_activity.is_file():
     a = a.replace("supportActionBar?.setTitle(R.string.mpv_activity)", "supportActionBar?.hide()")
     main_activity.write_text(a, encoding="utf-8")
 
+
+# Give the file browser a distinct MPM library appearance while retaining its
+# existing picker adapter and document-provider behavior.
+library_item = """<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nnf_item_container"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?selectableItemBackground"
+    android:focusable="true"
+    android:minHeight="68dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingEnd="12dp">
+
+    <ImageView
+        android:id="@+id/item_icon"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginEnd="12dp"
+        android:adjustViewBounds="true"
+        android:scaleType="center"
+        app:srcCompat="@drawable/nnf_ic_folder_black_48dp"
+        app:tint="#E6E6E6"
+        android:visibility="visible"
+        tools:ignore="ContentDescription" />
+
+    <TextView
+        android:id="@android:id/text1"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:minHeight="60dp"
+        android:gravity="center_vertical"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:textColor="#F2F2F2"
+        android:textSize="15sp"
+        android:fontFamily="sans-serif-medium"
+        android:text="@string/nnf_name" />
+</LinearLayout>
+"""
+for name in ("nnf_filepicker_listitem_dir.xml", "nnf_filepicker_listitem_checkable.xml"):
+    (root / "app/src/main/res/layout" / name).write_text(library_item, encoding="utf-8")
+
+# Replace the settings landing page with MPM's own categories. The preference
+# keys and fragments remain intact so existing playback settings still work.
+(root / "app/src/main/res/xml/preferences_root.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <Preference
+        app:fragment="is.xyz.mpv.preferences.PreferenceActivity$GeneralPreference"
+        app:icon="@drawable/round_palette_24"
+        app:summary="Biblioteca, reproducción y comportamiento general"
+        app:title="General" />
+    <Preference
+        app:fragment="is.xyz.mpv.preferences.PreferenceActivity$VideoPreference"
+        app:icon="@drawable/round_play_arrow_24"
+        app:summary="Calidad, escalado y procesamiento de imagen"
+        app:title="Vídeo" />
+    <Preference
+        app:fragment="is.xyz.mpv.preferences.PreferenceActivity$UIPreference"
+        app:icon="@drawable/round_video_settings_24"
+        app:summary="Controles y presentación del reproductor"
+        app:title="Interfaz del reproductor" />
+    <Preference
+        app:fragment="is.xyz.mpv.preferences.PreferenceActivity$GesturePreference"
+        app:icon="@drawable/round_gesture_24"
+        app:summary="Acciones táctiles durante la reproducción"
+        app:title="Gestos" />
+    <Preference
+        app:fragment="is.xyz.mpv.preferences.PreferenceActivity$DeveloperPreference"
+        app:icon="@drawable/round_code_24"
+        app:summary="Opciones de diagnóstico"
+        app:title="Rendimiento y diagnóstico" />
+    <Preference
+        app:fragment="is.xyz.mpv.preferences.PreferenceActivity$AdvancePreference"
+        app:icon="@drawable/round_settings_24"
+        app:summary="Ajustes detallados del motor de reproducción"
+        app:title="Avanzado" />
+    <Preference
+        app:icon="@drawable/round_info_24"
+        app:summary="Información y licencias de MPM Player"
+        app:title="Acerca de MPM Player">
+        <intent
+            android:targetClass="is.xyz.mpv.preferences.AboutActivity"
+            android:targetPackage="com.mpmplayer.android" />
+    </Preference>
+</PreferenceScreen>
+""", encoding="utf-8")
+
+# Remove visible upstream branding from the default and Spanish resources.
+for strings_path in (
+    root / "app/src/main/res/values/strings.xml",
+    root / "app/src/main/res/values-es/strings.xml",
+):
+    if strings_path.is_file():
+        t = strings_path.read_text(encoding="utf-8")
+        t = t.replace(">mpv<", ">MPM Player<")
+        t = t.replace("Play in mpv", "Reproducir en MPM Player")
+        t = t.replace("About mpv", "Acerca de MPM Player")
+        t = t.replace("mpv will play", "MPM Player reproducirá")
+        t = t.replace("while mpv is in background", "mientras MPM Player está en segundo plano")
+        t = t.replace("mpv will seek", "MPM Player reanudará")
+        t = t.replace("mpv.conf", "configuración del motor")
+        strings_path.write_text(t, encoding="utf-8")
+
+# Keep the original preference storage and playback engine, but make the
+# settings window use MPM's monochrome visual identity.
+styles_path = root / "app/src/main/res/values/styles.xml"
+if styles_path.is_file():
+    st = styles_path.read_text(encoding="utf-8")
+    st = st.replace("#3F51B5", "#FFFFFF").replace("#303F9F", "#D8D8D8")
+    styles_path.write_text(st, encoding="utf-8")
+
+# The settings activity title is MPM, not the upstream project name.
+pref_activity = root / "app/src/main/java/is/xyz/mpv/preferences/PreferenceActivity.kt"
+if pref_activity.is_file():
+    p = pref_activity.read_text(encoding="utf-8")
+    p = p.replace("setTitle(R.string.title_activity_settings)", 'setTitle("Configuración de MPM Player")')
+    pref_activity.write_text(p, encoding="utf-8")
+
 print("Prepared MPM identity, custom MPC-QT-inspired screens, ARM native-library packaging, and license assets.")
