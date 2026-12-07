@@ -72,7 +72,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(9), dp(14), dp(9))
-            setBackgroundColor(0x66000000.toInt())
+            setBackgroundColor(0x44000000.toInt())
         }
         title = TextView(this).apply { setTextColor(-1); textSize = 14f; maxLines = 1 }
         controls.addView(title)
