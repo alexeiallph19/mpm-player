@@ -4,7 +4,6 @@ import android.net.Uri
 
 /**
  * Lightweight media descriptor used by MPM's libmpv playback adapter.
- * LibVLC is retained separately for network-renderer discovery/casting only.
  */
 data class MediaStats(val displayedPictures: Long = -1L, val lostPictures: Long = -1L)
 
