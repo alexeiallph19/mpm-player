@@ -71,8 +71,8 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            setBackgroundColor(0x99000000.toInt())
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            setBackgroundColor(0x66000000.toInt())
         }
         title = TextView(this).apply { setTextColor(-1); textSize = 14f; maxLines = 1 }
         controls.addView(title)
@@ -94,15 +94,23 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
         progressRow.addView(seek, LinearLayout.LayoutParams(0, dp(34), 1f))
         progressRow.addView(duration)
         controls.addView(progressRow)
-        val buttons = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        val transport = LinearLayout(this).apply { gravity = Gravity.CENTER; weightSum = 3f }
+        transport.addView(button("−10") { MPVLib.command(arrayOf("seek", "-10", "relative")) },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
         play = button("Ⅱ") { MPVLib.command(arrayOf("cycle", "pause")) }
-        buttons.addView(button("−10") { MPVLib.command(arrayOf("seek", "-10", "relative")) })
-        buttons.addView(play)
-        buttons.addView(button("+10") { MPVLib.command(arrayOf("seek", "10", "relative")) })
-        buttons.addView(button("AUDIO") { showTracks("audio") })
-        buttons.addView(button("SUB") { showTracks("sub") })
-        buttons.addView(button("⋮") { showPlayerMenu() })
-        controls.addView(buttons)
+        transport.addView(play, LinearLayout.LayoutParams(0, dp(42), 1f))
+        transport.addView(button("+10") { MPVLib.command(arrayOf("seek", "10", "relative")) },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        controls.addView(transport)
+
+        val tools = LinearLayout(this).apply { gravity = Gravity.CENTER; weightSum = 3f }
+        tools.addView(button("♫  AUDIO") { showTracks("audio") },
+            LinearLayout.LayoutParams(0, dp(36), 1f))
+        tools.addView(button("CC  SUB") { showTracks("sub") },
+            LinearLayout.LayoutParams(0, dp(36), 1f))
+        tools.addView(button("⋮  MENÚ") { showPlayerMenu() },
+            LinearLayout.LayoutParams(0, dp(36), 1f))
+        controls.addView(tools)
         val lp = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
         lp.setMargins(dp(12), 0, dp(12), dp(16))
         root.addView(controls, lp)
@@ -185,10 +193,13 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private fun label(value: String) = TextView(this).apply { text = value; setTextColor(-1); textSize = 11f; setPadding(dp(5), 0, dp(5), 0) }
     private fun button(text: String, action: () -> Unit) = Button(this).apply {
         this.text = text
-        textSize = 11f
+        textSize = if (text == "Ⅱ" || text == "▶") 21f else 10f
         isAllCaps = false
-        setTextColor(-1)
-        setBackgroundColor(0xFF222222.toInt())
+        setTextColor(0xFFF4F4F4.toInt())
+        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        minHeight = 0
+        minimumHeight = 0
+        setPadding(dp(7), 0, dp(7), 0)
         setOnClickListener { action() }
     }
     private fun time(seconds: Double): String {
@@ -200,6 +211,13 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     override fun onDestroy() {
         handler.removeCallbacks(updater)
         if (initialized) {
+            try {
+                if (surfaceReady) {
+                    MPVLib.setOptionString("force-window", "no")
+                    MPVLib.detachSurface()
+                    surfaceReady = false
+                }
+            } catch (_: Exception) {}
             try { MPVLib.destroy() } catch (_: Exception) {}
             initialized = false
         }
