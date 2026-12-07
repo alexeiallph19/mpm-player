@@ -93,7 +93,7 @@ jobs:
         env:
           ANDROID_HOME: ${{ github.workspace }}/.mpv-android/buildscripts/sdk/android-sdk-linux
           ANDROID_SDK_ROOT: ${{ github.workspace }}/.mpv-android/buildscripts/sdk/android-sdk-linux
-        run: .mpv-android/gradlew -p mpm-app --no-daemon --stacktrace assembleDebug
+        run: .mpv-android/gradlew -p mpm-app --no-daemon --stacktrace assembleRelease
 
       - name: Verify and sign standalone universal APK
         env:
@@ -113,13 +113,21 @@ jobs:
           KEYSTORE="$RUNNER_TEMP/mpm-player-release.jks"
           printf '%s' "$MPM_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE"
           keytool -list -keystore "$KEYSTORE" -storepass "$MPM_KEYSTORE_PASSWORD" -alias "$MPM_KEY_ALIAS"
-          APK="mpm-app/app/build/outputs/apk/debug/app-debug.apk"
+          APK="mpm-app/app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           "$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias "$MPM_KEY_ALIAS" --ks-pass env:MPM_KEYSTORE_PASSWORD --key-pass env:MPM_KEY_PASSWORD --out "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk" "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk"
-          "$ANDROID_HOME/build-tools/$(basename "$(dirname "$APKSIGNER")")/aapt" dump badging "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk" | head -n 3
+          AAPT="$ANDROID_HOME/build-tools/$(basename "$(dirname "$APKSIGNER")")/aapt"
+          "$AAPT" dump badging "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk" | tee "$RUNNER_TEMP/mpm-badging.txt" | head -n 5
+          grep -q "package: name='com.mpmplayer.android'" "$RUNNER_TEMP/mpm-badging.txt"
+          grep -q "sdkVersion:'30'" "$RUNNER_TEMP/mpm-badging.txt"
+          unzip -Z1 "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk" | grep -q 'lib/armeabi-v7a/libmpv.so'
+          unzip -Z1 "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk" | grep -q 'lib/arm64-v8a/libmpv.so'
+          unzip -Z1 "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk" | grep -q 'lib/armeabi-v7a/libplayer.so'
+          unzip -Z1 "$GITHUB_WORKSPACE/MPM-Player-standalone-universal.apk" | grep -q 'lib/arm64-v8a/libplayer.so'
+          echo "Package ID, Android minimum and both native ABIs verified."
 
       - name: Upload standalone MPM APK
         uses: actions/upload-artifact@v7
