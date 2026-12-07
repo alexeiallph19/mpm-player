@@ -72,12 +72,17 @@ clone_tag() {
 meson_build() {
   local src="$1"
   shift
+  local library_type=static
+  if [ "$#" -gt 0 ] && [ "$1" = "--shared" ]; then
+    library_type=shared
+    shift
+  fi
   local builddir="$src/build-android"
   if [ ! -d "$builddir" ]; then
     meson setup "$builddir" "$src" \
       --cross-file "$WORK/android-cross.ini" \
       --prefix="$PREFIX" --libdir=lib \
-      --default-library=static --buildtype=release \
+      --default-library="$library_type" --buildtype=release \
       --wrap-mode=nofallback "$@"
   fi
   ninja -C "$builddir"
@@ -128,14 +133,13 @@ meson_build "$WORK/libplacebo" \
 
 # libmpv itself: upstream mpv source, built as a shared library only.
 clone_tag https://github.com/mpv-player/mpv.git v0.40.0 "$WORK/mpv"
-meson_build "$WORK/mpv" \
+meson_build "$WORK/mpv" --shared \
   -Dlibmpv=true -Dcplayer=false -Dbuild-date=false -Dtests=false \
   -Dlua=disabled -Djavascript=disabled -Duchardet=disabled \
   -Dlibarchive=disabled -Ddrm=disabled -Dwayland=disabled \
   -Dx11=disabled -Dlibavdevice=disabled -Dopensles=enabled \
   -Degl-android=enabled -Dandroid-media-ndk=enabled \
-  -Dgl=enabled -Dplain-gl=enabled -Dvulkan=disabled \
-  -Ddefault_library=shared
+  -Dgl=enabled -Dplain-gl=enabled -Dvulkan=disabled
 
 test -f "$PREFIX/lib/libmpv.so"
 mkdir -p "$PREFIX/include/mpv" "$PREFIX/include/libavcodec"
