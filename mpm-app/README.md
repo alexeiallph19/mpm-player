@@ -29,4 +29,4 @@ Consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y [SOURCE_CODE.md](SOU
 
 ## Estado
 
-El workflow prepara un APK de tipo release, lo firma con la clave de MPM y comprueba el identificador del paquete, Android mínimo y las bibliotecas nativas ARMv7a/ARM64 antes de publicar el artefacto de prueba.\n\nEsta es una reconstrucción en desarrollo. Las pruebas reales de reproducción en dispositivos ARM siguen siendo necesarias antes de considerar el reproductor terminado. No se debe instalar el APK hasta que la compilación, la firma, los ABI y la reproducción real hayan sido verificados.
+El workflow compila la variante `assembleRelease`, firma el APK con la clave de MPM y comprueba el identificador del paquete, Android mínimo y las bibliotecas nativas ARMv7a/ARM64 antes de publicar el artefacto de prueba.\n\nEsta es una reconstrucción en desarrollo. Las pruebas reales de reproducción en dispositivos ARM siguen siendo necesarias antes de considerar el reproductor terminado. No se debe instalar el APK hasta que la compilación, la firma, los ABI y la reproducción real hayan sido verificados.
