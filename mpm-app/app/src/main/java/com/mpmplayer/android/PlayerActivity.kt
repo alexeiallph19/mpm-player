@@ -6,8 +6,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
@@ -17,10 +15,11 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.mpmplayer.android.engine.MpmEngine
+import com.mpmplayer.android.engine.MpmVideoSurface
 import java.util.Locale
 
-class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
-    private lateinit var surface: SurfaceView
+class PlayerActivity : AppCompatActivity() {
+    private lateinit var surface: MpmVideoSurface
     private lateinit var controls: LinearLayout
     private lateinit var title: TextView
     private lateinit var position: TextView
@@ -28,7 +27,6 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private lateinit var seek: SeekBar
     private lateinit var play: Button
     private var initialized = false
-    private var surfaceReady = false
     private var seeking = false
     private var resumeApplied = false
     private val handler = Handler(Looper.getMainLooper())
@@ -74,15 +72,15 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
             or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        buildPlayerUi()
         initializeEngine()
-        surface.holder.addCallback(this)
+        buildPlayerUi()
+        MpmEngine.loadUri(this, mediaUri)
         handler.post(updater)
     }
 
     private fun buildPlayerUi() {
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
-        surface = SurfaceView(this)
+        surface = MpmVideoSurface(this)
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -137,11 +135,9 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     private fun initializeEngine() {
         MpmEngine.create(applicationContext)
         MpmEngine.setOptionString("config", "no")
-        MpmEngine.setOptionString("vo", "gpu")
-        MpmEngine.setOptionString("gpu-context", "android")
-        MpmEngine.setOptionString("opengl-es", "yes")
+        MpmEngine.setOptionString("vo", "libmpv")
         MpmEngine.setOptionString("hwdec", if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no")
-        MpmEngine.setOptionString("ao", "audiotrack,opensles")
+        MpmEngine.setOptionString("ao", "audiotrack")
         MpmEngine.setOptionString("input-default-bindings", "no")
         MpmEngine.setOptionString("osc", "no")
         MpmEngine.setOptionString("osd-level", "0")
@@ -240,7 +236,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback {
     }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    override fun onDestroy() {
+    override fun onResume() {\n        super.onResume()\n        if (::surface.isInitialized) surface.onResume()\n    }\n\n    override fun onPause() {\n        if (::surface.isInitialized) surface.onPause()\n        super.onPause()\n    }\n\n    override fun onDestroy() {
         handler.removeCallbacks(updater)
         if (initialized) {
             try {

@@ -25,10 +25,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y git python3-pip ninja-build meson nasm yasm pkg-config cmake
-          pip3 install --user meson
       - name: Install Android NDK
         uses: android-actions/setup-android@v3
-      - name: Install NDK and CMake
+      - name: Configure Gradle\n        uses: gradle/actions/setup-gradle@v4\n        with:\n          gradle-version: '9.3.1'\n      - name: Install NDK and CMake
         run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Build libmpv directly from upstream source
         env:
