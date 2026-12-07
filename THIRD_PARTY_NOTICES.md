@@ -15,7 +15,7 @@ MPM Player incorpora componentes de interfaz derivados del proyecto VLC for Andr
 
 Los archivos adaptados incluyen avisos de atribución. Los cambios específicos de MPM Player están identificados en el código.
 
-MPM Player se distribuye bajo GNU GPL v2 o cualquier versión posterior en lo que respecta a la obra derivada que incorpora estos componentes. Las dependencias de terceros conservan sus respectivas licencias. LibVLC Android AAR 3.7.7 se conserva únicamente para descubrimiento y emisión a dispositivos; el motor LibVLC se distribuye bajo LGPL-2.1-or-later. El texto de la LGPL se incluye en `licenses/LibVLC-LGPL-2.1.txt`; los componentes VLC derivados de la app siguen bajo GPL-2.0-or-later.
+MPM Player se distribuye bajo GNU GPL v2 o cualquier versión posterior en lo que respecta a la obra derivada que incorpora estos componentes. Las dependencias de terceros conservan sus respectivas licencias. LibVLC no se incluye en esta versión: libmpv es el único motor de reproducción local. La emisión a televisores se realiza mediante DLNA/UPnP y un servidor HTTP ligero; no incorpora un segundo motor de reproducción. Los componentes VLC derivados de la interfaz siguen bajo GPL-2.0-or-later.
 
 La interfaz y la integración en MPM Player han sido adaptadas; MPM Player no es una versión oficial de VLC ni está afiliado a VideoLAN.
 ## Integración Android de libmpv
@@ -45,7 +45,7 @@ Componentes nativos y licencias declaradas por sus proyectos upstream:
 - Lua: MIT.
 - libplacebo: LGPL-2.1-or-later.
 - curl: MIT.
-- Kotlin standard library, AndroidX y Material Components: Apache-2.0.
+- Kotlin standard library, AndroidX, Material Components y NanoHTTPD: Apache-2.0.
 
 Los textos de licencia de las fuentes nativas descargadas se copian automáticamente a `app/src/main/assets/licenses/native/` durante la compilación. El texto MIT de los puentes Kotlin de mpv-android se incluye por separado en `licenses/MPV-ANDROID-MIT.txt`. El código fuente MPM continúa identificado como GPL-2.0-or-later. El paquete binario que incluye FFmpeg/Mbed TLS 3 se distribuye bajo GPL-3.0-or-later; ambos textos se incluyen en la aplicación.
 
