@@ -52,7 +52,7 @@ class MediaPlayer(
     private var pausedBeforeCast = false
     private var released = false
 
-    val media: Media?
+    var media: Media?
         get() = mediaValue
         set(value) {
             mediaValue = value
@@ -225,7 +225,7 @@ class MediaPlayer(
 
     fun play(): Boolean {
         val cast = rendererPlayer
-        if (cast != null) return cast.play()
+        if (cast != null) { cast.play(); return true }
 
         val current = mediaValue
         if (current != null && !fileLoaded) {
@@ -290,7 +290,7 @@ class MediaPlayer(
             castMedia.release()
             rendererPlayer = cast
             setEventListener(listener)
-            if (!cast.play()) throw IllegalStateException("El dispositivo no aceptó la reproducción")
+            cast.play()
             0
         } catch (error: Throwable) {
             rendererPlayer?.let {
