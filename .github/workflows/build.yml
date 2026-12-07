@@ -70,46 +70,13 @@ jobs:
         run: |
           set -euo pipefail
           SDK=".mpv-android/buildscripts/sdk/android-sdk-linux"
-          NDK_ROOT=".mpv-android/buildscripts/sdk"
           echo "GitHub Actions toolchain cache hit: ${{ steps.android-toolchain-cache.outputs.cache-hit }}"
           if [ -d "$SDK/platforms" ] && [ -d "$SDK/build-tools" ] && [ -d "$SDK/cmdline-tools" ]; then
-            echo "SDK cache restored: Android SDK directories are present."
+            echo "Android SDK cache directories are present."
           else
-            echo "SDK cache is empty or incomplete; this run will populate it."
+            echo "Android SDK cache is empty or incomplete; this run will populate it."
           fi
-          if find "$NDK_ROOT" -maxdepth 1 -type d -name 'android-ndk-*' | grep -q .; then
-            echo "NDK cache restored: NDK directory is present."
-          else
-            echo "NDK cache is empty; this run will populate it."
-          fi
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path(".mpv-android/buildscripts/include/download-sdk.sh")
-          s = p.read_text()
-          old = '''\t"$exe" --sdk_root="${ANDROID_HOME}" "$@"'''
-          new = '''\tif [ -d "./android-sdk-$os/platforms/android-${v_sdk_platform}" ] \\\
-\t\t&& [ -d "./android-sdk-$os/build-tools/${v_sdk_build_tools}" ] \\\
-\t\t&& [ -d "./android-sdk-$os/extras/android/m2repository" ]; then
-\t\techo "Android SDK packages already cached; skipping sdkmanager."
-\telse
-\t\t"$exe" --sdk_root="${ANDROID_HOME}" "$@"
-\tfi'''
-          if old not in s:
-              raise SystemExit("Could not safely patch sdkmanager; upstream script changed.")
-          s = s.replace(old, new, 1)
-          old = '''$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \\\
-\t-O bin/gas-preprocessor.pl
-chmod +x bin/gas-preprocessor.pl'''
-          new = '''if [ ! -s bin/gas-preprocessor.pl ]; then
-\t$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \\\
-\t\t-O bin/gas-preprocessor.pl
-fi
-chmod +x bin/gas-preprocessor.pl'''
-          if old not in s:
-              raise SystemExit("Could not safely patch gas-preprocessor download guard.")
-          p.write_text(s.replace(old, new, 1))
-          print("SDK package and gas-preprocessor download guards installed.")
-          PY
+          python3 scripts/patch-sdk-cache.py .mpv-android
 
       - name: Download Android SDK, NDK, and native sources
         working-directory: .mpv-android
