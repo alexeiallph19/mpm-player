@@ -7,22 +7,22 @@ root = Path(sys.argv[1])
 script = root / "buildscripts/include/download-sdk.sh"
 source = script.read_text(encoding="utf-8")
 
-old_sdk = '\t"$exe" --sdk_root="\${ANDROID_HOME}" "$@"'
-new_sdk = '''\tif [ -d "./android-sdk-$os/platforms/android-\${v_sdk_platform}" ] && [ -d "./android-sdk-$os/build-tools/\${v_sdk_build_tools}" ] && [ -d "./android-sdk-$os/extras/android/m2repository" ]; then
+old_sdk = '\t"$exe" --sdk_root="${ANDROID_HOME}" "$@"'
+new_sdk = '''\tif [ -d "./android-sdk-$os/platforms/android-${v_sdk_platform}" ] && [ -d "./android-sdk-$os/build-tools/${v_sdk_build_tools}" ] && [ -d "./android-sdk-$os/extras/android/m2repository" ]; then
 \t\techo "Android SDK packages already cached; skipping sdkmanager."
 \telse
-\t\t"$exe" --sdk_root="\${ANDROID_HOME}" "$@"
+\t\t"$exe" --sdk_root="${ANDROID_HOME}" "$@"
 \tfi'''
 if old_sdk in source:
     source = source.replace(old_sdk, new_sdk, 1)
 elif 'Android SDK packages already cached; skipping sdkmanager.' not in source:
     raise SystemExit("Could not safely locate sdkmanager call in pinned upstream script.")
 
-old_gas = '''$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \\
+old_gas = '''$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \
 \t-O bin/gas-preprocessor.pl
 chmod +x bin/gas-preprocessor.pl'''
 new_gas = '''if [ ! -s bin/gas-preprocessor.pl ]; then
-\t$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \\
+\t$WGET "https://github.com/FFmpeg/gas-preprocessor/raw/master/gas-preprocessor.pl" \
 \t\t-O bin/gas-preprocessor.pl
 else
 \techo "gas-preprocessor already cached; skipping download."
