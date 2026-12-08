@@ -8,9 +8,16 @@ import android.util.Log
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
+/**
+ * GL-thread owner for the libmpv render context.
+ *
+ * Each EGL surface lifetime has an epoch. UI callbacks from an older epoch are ignored,
+ * preventing a late "renderer ready" notification from starting playback after pause/exit.
+ */
 class MpmVideoSurface @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
     private val onRendererError: (Int) -> Unit = {},
@@ -18,42 +25,51 @@ class MpmVideoSurface @JvmOverloads constructor(
 ) : GLSurfaceView(context, attrs), GLSurfaceView.Renderer {
     private val rendererReady = AtomicBoolean(false)
     private val paused = AtomicBoolean(false)
+    private val surfaceEpoch = AtomicLong(0L)
     @Volatile private var rendererErrorReported = false
 
     init {
         setEGLContextClientVersion(2)
         preserveEGLContextOnPause = true
-        // Register the JNI target before GLSurfaceView starts its GL thread.
         MpmEngine.setRenderTarget(this)
         setRenderer(this)
         renderMode = RENDERMODE_WHEN_DIRTY
     }
 
-    private fun initializeRendererOnGlThread() {
-        if (paused.get() || rendererReady.get()) return
+    private fun initializeRendererOnGlThread(epoch: Long) {
+        if (paused.get() || epoch != surfaceEpoch.get() || rendererReady.get()) return
         val result = try {
             MpmEngine.initializeRenderer()
         } catch (error: Throwable) {
             Log.e("MPMPlayer", "Excepción al inicializar OpenGL/libmpv", error)
             -10000
         }
+        if (epoch != surfaceEpoch.get() || paused.get()) {
+            // A lifecycle transition superseded this initialization while it was in flight.
+            runCatching { MpmEngine.releaseRenderer() }
+            rendererReady.set(false)
+            return
+        }
         if (result < 0) {
             if (!rendererErrorReported) {
                 rendererErrorReported = true
                 Log.e("MPMPlayer", "No se pudo crear el renderizador de MPM: $result")
-                post { onRendererError(result) }
+                post { if (epoch == surfaceEpoch.get() && !paused.get()) onRendererError(result) }
             }
         } else {
             rendererReady.set(true)
             rendererErrorReported = false
-            Log.i("MPMPlayer", "Contexto de renderizado libmpv creado correctamente")
-            post { if (!paused.get()) onRendererReady() }
+            Log.i("MPMPlayer", "Contexto de renderizado libmpv creado correctamente; epoch=$epoch")
+            post {
+                if (epoch == surfaceEpoch.get() && !paused.get()) onRendererReady()
+            }
         }
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        val epoch = surfaceEpoch.incrementAndGet()
         rendererReady.set(false)
-        initializeRendererOnGlThread()
+        initializeRendererOnGlThread(epoch)
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -68,25 +84,26 @@ class MpmVideoSurface @JvmOverloads constructor(
             Log.e("MPMPlayer", "Error al renderizar un frame", error)
             if (!rendererErrorReported) {
                 rendererErrorReported = true
-                post { onRendererError(-10001) }
+                val epoch = surfaceEpoch.get()
+                post { if (epoch == surfaceEpoch.get() && !paused.get()) onRendererError(-10001) }
             }
         }
     }
 
     /**
-     * Stop native rendering while this GLSurfaceView EGL context is still current.
-     * Call this before GLSurfaceView.onPause() and before destroying MpmEngine.
+     * Drain GL work and release the native renderer before GLSurfaceView pauses EGL.
+     * Never destroy the libmpv handle if this handoff has not been confirmed.
      */
     fun releaseRendererBeforePause(): Boolean {
         paused.set(true)
-        // Always enqueue the release behind any in-flight onSurfaceCreated/init call.
-        // This closes the race where Activity.onPause observes rendererActive=false just
-        // before the GL thread finishes creating the native render context.
+        surfaceEpoch.incrementAndGet()
         val latch = CountDownLatch(1)
+        val releaseSucceeded = AtomicBoolean(false)
         queueEvent {
             try {
                 MpmEngine.releaseRenderer()
                 rendererReady.set(false)
+                releaseSucceeded.set(!MpmEngine.isRendererActive())
             } catch (error: Throwable) {
                 Log.e("MPMPlayer", "No se pudo liberar el renderizador en el hilo GL", error)
             } finally {
@@ -100,7 +117,7 @@ class MpmVideoSurface @JvmOverloads constructor(
             Thread.currentThread().interrupt()
             false
         }
-        val released = completed && !MpmEngine.isRendererActive()
+        val released = completed && releaseSucceeded.get()
         if (!released) {
             Log.e("MPMPlayer", "No se confirmó la liberación del renderizador antes de pausar")
         }
@@ -110,6 +127,7 @@ class MpmVideoSurface @JvmOverloads constructor(
     override fun onResume() {
         super.onResume()
         paused.set(false)
-        queueEvent { initializeRendererOnGlThread() }
+        val epoch = surfaceEpoch.incrementAndGet()
+        queueEvent { initializeRendererOnGlThread(epoch) }
     }
 }
