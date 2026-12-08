@@ -89,7 +89,7 @@ meson_build() {
   ninja -C "$builddir" install
 }
 
-# FFmpeg: upstream source, static/PIC, Android MediaCodec and full built-in codec set.
+# FFmpeg 7.1.1 satisfies mpv 0.42.0's minimum requirement (6.1).
 clone_tag https://github.com/FFmpeg/FFmpeg.git n7.1.1 "$WORK/ffmpeg"
 cd "$WORK/ffmpeg"
 ./configure \
@@ -123,9 +123,8 @@ meson_build "$WORK/libass" \
   -Dfontconfig=disabled -Drequire-system-font-provider=false \
   -Dtest=false -Dprofile=false -Dasm=disabled
 
-# GPU rendering dependency, built with OpenGL support and no Vulkan backend.
-clone_tag https://github.com/haasn/libplacebo.git v6.338.2 "$WORK/libplacebo"
-# libplacebo keeps glad and other renderer helpers in git submodules.
+# mpv 0.42.0 requires libplacebo 7.387.0 or newer.
+clone_tag https://github.com/haasn/libplacebo.git v7.387.0 "$WORK/libplacebo"
 git -C "$WORK/libplacebo" submodule update --init --recursive
 meson_build "$WORK/libplacebo" \
   -Dopengl=enabled -Dvulkan=disabled -Dgl-proc-addr=enabled \
@@ -133,8 +132,8 @@ meson_build "$WORK/libplacebo" \
   -Ddovi=disabled -Dlibdovi=disabled -Dxxhash=disabled \
   -Dunwind=disabled -Ddemos=false -Dtests=false -Dbench=false -Dfuzz=false
 
-# libmpv itself: upstream mpv source, built as a shared library only.
-clone_tag https://github.com/mpv-player/mpv.git v0.40.0 "$WORK/mpv"
+# Upstream libmpv 0.42.0, built as a shared Android library.
+clone_tag https://github.com/mpv-player/mpv.git v0.42.0 "$WORK/mpv"
 meson_build "$WORK/mpv" --shared \
   -Dlibmpv=true -Dcplayer=false -Dbuild-date=false -Dtests=false \
   -Dlua=disabled -Djavascript=disabled -Duchardet=disabled \
@@ -147,4 +146,4 @@ test -f "$PREFIX/lib/libmpv.so"
 mkdir -p "$PREFIX/include/mpv" "$PREFIX/include/libavcodec"
 cp "$WORK/mpv/include/mpv/"*.h "$PREFIX/include/mpv/"
 cp "$WORK/ffmpeg/libavcodec/jni.h" "$PREFIX/include/libavcodec/jni.h"
-echo "Built upstream libmpv and its native dependencies for $ABI in $PREFIX"
+echo "Built upstream libmpv 0.42.0 and its native dependencies for $ABI in $PREFIX"
