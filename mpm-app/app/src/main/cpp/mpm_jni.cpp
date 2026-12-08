@@ -225,4 +225,5 @@ Java_com_mpmplayer_android_engine_MpmEngine_nativeRenderFrame(JNIEnv*, jclass, j
         { MPV_RENDER_PARAM_INVALID, nullptr }
     };
     mpv_render_context_render(i->render, params);
+    mpv_render_context_report_swap(i->render);
 }
