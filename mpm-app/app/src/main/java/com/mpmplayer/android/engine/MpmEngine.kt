@@ -6,9 +6,9 @@ import android.os.ParcelFileDescriptor
 import android.opengl.GLSurfaceView
 
 object MpmEngine {
-    private var handle: Long = 0L
+    @Volatile private var handle: Long = 0L
     private var currentFile: ParcelFileDescriptor? = null
-    private var rendererActive = false
+    @Volatile private var rendererActive = false
 
     init {
         System.loadLibrary("mpv")
@@ -33,26 +33,26 @@ object MpmEngine {
     }
 
     /** Must be called on the GLSurfaceView GL thread with its EGL context current. */
-    @Synchronized fun initializeRenderer(): Int {
+    fun initializeRenderer(): Int {
         val result = nativeInitializeRenderer(requireHandleLocked())
         rendererActive = result >= 0
         return result
     }
 
     /** Must be called on the same GL thread/context used by initializeRenderer(). */
-    @Synchronized fun renderFrame() {
+    fun renderFrame() {
         if (rendererActive) nativeRenderFrame(requireHandleLocked())
     }
 
     /** Must be called on the GLSurfaceView GL thread before the engine is destroyed. */
-    @Synchronized fun releaseRenderer() {
+    fun releaseRenderer() {
         if (handle != 0L && rendererActive) {
             nativeReleaseRenderer(handle)
             rendererActive = false
         }
     }
 
-    @Synchronized fun isRendererActive(): Boolean = rendererActive
+    fun isRendererActive(): Boolean = rendererActive
 
     @Synchronized fun loadUri(context: Context, uri: Uri) {
         val next = context.contentResolver.openFileDescriptor(uri, "r")
