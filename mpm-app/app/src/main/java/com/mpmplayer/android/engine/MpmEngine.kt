@@ -3,13 +3,12 @@ package com.mpmplayer.android.engine
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import android.view.Surface
 import android.opengl.GLSurfaceView
-import java.io.Closeable
 
 object MpmEngine {
     private var handle: Long = 0L
     private var currentFile: ParcelFileDescriptor? = null
+    private var rendererActive = false
 
     init {
         System.loadLibrary("mpv")
@@ -20,6 +19,7 @@ object MpmEngine {
         check(handle == 0L) { "MPM engine is already created" }
         handle = nativeCreate(context.applicationContext)
         check(handle != 0L) { "Could not create libmpv instance" }
+        rendererActive = false
     }
 
     @Synchronized fun init() {
@@ -28,9 +28,31 @@ object MpmEngine {
         check(result >= 0) { "libmpv no pudo inicializarse: $result" }
     }
 
-    fun setRenderTarget(view: GLSurfaceView) = nativeSetRenderTarget(requireHandle(), view)
-    fun initializeRenderer(): Int = nativeInitializeRenderer(requireHandle())
-    fun renderFrame() = nativeRenderFrame(requireHandle())
+    @Synchronized fun setRenderTarget(view: GLSurfaceView) {
+        nativeSetRenderTarget(requireHandleLocked(), view)
+    }
+
+    /** Must be called on the GLSurfaceView GL thread with its EGL context current. */
+    @Synchronized fun initializeRenderer(): Int {
+        val result = nativeInitializeRenderer(requireHandleLocked())
+        rendererActive = result >= 0
+        return result
+    }
+
+    /** Must be called on the same GL thread/context used by initializeRenderer(). */
+    @Synchronized fun renderFrame() {
+        if (rendererActive) nativeRenderFrame(requireHandleLocked())
+    }
+
+    /** Must be called on the GLSurfaceView GL thread before the engine is destroyed. */
+    @Synchronized fun releaseRenderer() {
+        if (handle != 0L && rendererActive) {
+            nativeReleaseRenderer(handle)
+            rendererActive = false
+        }
+    }
+
+    @Synchronized fun isRendererActive(): Boolean = rendererActive
 
     @Synchronized fun loadUri(context: Context, uri: Uri) {
         val next = context.contentResolver.openFileDescriptor(uri, "r")
@@ -38,7 +60,7 @@ object MpmEngine {
         val previous = currentFile
         currentFile = next
         try {
-            command(arrayOf("loadfile", "/proc/self/fd/${next.fd}", "replace"))
+            commandLocked(arrayOf("loadfile", "/proc/self/fd/${next.fd}", "replace"))
         } catch (error: Exception) {
             currentFile = previous
             next.close()
@@ -49,35 +71,45 @@ object MpmEngine {
 
     @Synchronized fun destroy() {
         if (handle != 0L) {
-            nativeDestroy(handle)
+            check(!rendererActive) {
+                "El renderizador debe liberarse desde el hilo OpenGL antes de destruir libmpv"
+            }
+            check(nativeDestroy(handle)) {
+                "libmpv rechazó la destrucción porque el renderizador nativo sigue activo"
+            }
             handle = 0L
         }
         currentFile?.close()
         currentFile = null
     }
 
-    fun command(arguments: Array<out String>) {
-        val result = nativeCommand(requireHandle(), arguments)
+    @Synchronized fun command(arguments: Array<out String>) = commandLocked(arguments)
+
+    private fun commandLocked(arguments: Array<out String>) {
+        val result = nativeCommand(requireHandleLocked(), arguments)
         check(result >= 0) { "libmpv rechazó la orden '${arguments.firstOrNull() ?: "?"}': $result" }
     }
-    fun setOptionString(name: String, value: String): Int = nativeSetOptionString(requireHandle(), name, value)
-    fun getPropertyInt(name: String): Int? = nativeGetPropertyInt(requireHandle(), name)
-    fun setPropertyInt(name: String, value: Int) = nativeSetPropertyInt(requireHandle(), name, value)
-    fun getPropertyDouble(name: String): Double? = nativeGetPropertyDouble(requireHandle(), name)
-    fun setPropertyDouble(name: String, value: Double) = nativeSetPropertyDouble(requireHandle(), name, value)
-    fun getPropertyBoolean(name: String): Boolean? = nativeGetPropertyBoolean(requireHandle(), name)
-    fun setPropertyBoolean(name: String, value: Boolean) = nativeSetPropertyBoolean(requireHandle(), name, value)
-    fun getPropertyString(name: String): String? = nativeGetPropertyString(requireHandle(), name)
-    fun setPropertyString(name: String, value: String) = nativeSetPropertyString(requireHandle(), name, value)
 
-    private fun requireHandle(): Long = synchronized(this) {
+    @Synchronized fun setOptionString(name: String, value: String): Int =
+        nativeSetOptionString(requireHandleLocked(), name, value)
+
+    @Synchronized fun getPropertyInt(name: String): Int? = nativeGetPropertyInt(requireHandleLocked(), name)
+    @Synchronized fun setPropertyInt(name: String, value: Int) = nativeSetPropertyInt(requireHandleLocked(), name, value)
+    @Synchronized fun getPropertyDouble(name: String): Double? = nativeGetPropertyDouble(requireHandleLocked(), name)
+    @Synchronized fun setPropertyDouble(name: String, value: Double) = nativeSetPropertyDouble(requireHandleLocked(), name, value)
+    @Synchronized fun getPropertyBoolean(name: String): Boolean? = nativeGetPropertyBoolean(requireHandleLocked(), name)
+    @Synchronized fun setPropertyBoolean(name: String, value: Boolean) = nativeSetPropertyBoolean(requireHandleLocked(), name, value)
+    @Synchronized fun getPropertyString(name: String): String? = nativeGetPropertyString(requireHandleLocked(), name)
+    @Synchronized fun setPropertyString(name: String, value: String) = nativeSetPropertyString(requireHandleLocked(), name, value)
+
+    private fun requireHandleLocked(): Long {
         check(handle != 0L) { "MPM engine is not initialized" }
-        handle
+        return handle
     }
 
     @JvmStatic private external fun nativeCreate(context: Context): Long
     @JvmStatic private external fun nativeInitialize(handle: Long): Int
-    @JvmStatic private external fun nativeDestroy(handle: Long)
+    @JvmStatic private external fun nativeDestroy(handle: Long): Boolean
     @JvmStatic private external fun nativeSetOptionString(handle: Long, name: String, value: String): Int
     @JvmStatic private external fun nativeCommand(handle: Long, arguments: Array<out String>): Int
     @JvmStatic private external fun nativeGetPropertyInt(handle: Long, name: String): Int?
@@ -91,4 +123,5 @@ object MpmEngine {
     @JvmStatic private external fun nativeSetRenderTarget(handle: Long, target: GLSurfaceView)
     @JvmStatic private external fun nativeInitializeRenderer(handle: Long): Int
     @JvmStatic private external fun nativeRenderFrame(handle: Long)
+    @JvmStatic private external fun nativeReleaseRenderer(handle: Long)
 }
