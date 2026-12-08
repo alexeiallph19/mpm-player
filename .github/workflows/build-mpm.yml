@@ -55,7 +55,7 @@ jobs:
       - name: Build MPM Android app and its own JNI
         run: |
           cd mpm-app
-          gradle --no-daemon assembleDebug
+          gradle --no-daemon assembleDebug -PmpmAbi="${{ matrix.abi }}"
       - name: Upload ABI test package
         uses: actions/upload-artifact@v4
         with:
