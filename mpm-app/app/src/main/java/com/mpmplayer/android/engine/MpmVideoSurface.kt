@@ -15,8 +15,9 @@ import javax.microedition.khronos.opengles.GL10
 /**
  * GL-thread owner for the libmpv render context.
  *
- * Each EGL surface lifetime has an epoch. UI callbacks from an older epoch are ignored,
- * preventing a late "renderer ready" notification from starting playback after pause/exit.
+ * The EGL context is intentionally recreated after pause. onSurfaceCreated is the
+ * single entry point that creates the matching libmpv render context, avoiding
+ * duplicate initialization from both surface and Activity lifecycle callbacks.
  */
 class MpmVideoSurface @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
@@ -30,7 +31,8 @@ class MpmVideoSurface @JvmOverloads constructor(
 
     init {
         setEGLContextClientVersion(2)
-        preserveEGLContextOnPause = true
+        // Force a fresh EGL context on resume so onSurfaceCreated owns renderer setup.
+        preserveEGLContextOnPause = false
         MpmEngine.setRenderTarget(this)
         setRenderer(this)
         renderMode = RENDERMODE_WHEN_DIRTY
@@ -45,7 +47,6 @@ class MpmVideoSurface @JvmOverloads constructor(
             -10000
         }
         if (epoch != surfaceEpoch.get() || paused.get()) {
-            // A lifecycle transition superseded this initialization while it was in flight.
             runCatching { MpmEngine.releaseRenderer() }
             rendererReady.set(false)
             return
@@ -69,6 +70,7 @@ class MpmVideoSurface @JvmOverloads constructor(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         val epoch = surfaceEpoch.incrementAndGet()
         rendererReady.set(false)
+        rendererErrorReported = false
         initializeRendererOnGlThread(epoch)
     }
 
@@ -125,9 +127,9 @@ class MpmVideoSurface @JvmOverloads constructor(
     }
 
     override fun onResume() {
+        // Do not initialize here. With EGL preservation disabled, onSurfaceCreated
+        // will run on the GL thread and create exactly one matching render context.
         super.onResume()
         paused.set(false)
-        val epoch = surfaceEpoch.incrementAndGet()
-        queueEvent { initializeRendererOnGlThread(epoch) }
     }
 }
