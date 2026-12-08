@@ -77,8 +77,6 @@ class PlayerActivity : AppCompatActivity() {
             Log.i("MPMPlayer", "Abriendo archivo; esquema=${mediaUri.scheme}, tipo=${contentResolver.getType(mediaUri)}")
             initializeEngine()
             buildPlayerUi()
-            MpmEngine.loadUri(this, mediaUri)
-            handler.post(updater)
         } catch (error: Exception) {
             Log.e("MPMPlayer", "Falló el inicio del reproductor", error)
             try { MpmEngine.destroy() } catch (cleanup: Exception) {
@@ -91,9 +89,11 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun buildPlayerUi() {
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
-        surface = MpmVideoSurface(this) { code ->
+        surface = MpmVideoSurface(this, onRendererError = { code ->
             showPlayerError("No se pudo iniciar el renderizador de video (código $code). Revisa el registro MPMPlayer.")
-        }
+        }, onRendererReady = {
+            runOnUiThread { startPlaybackAfterRendererReady() }
+        })
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -143,6 +143,21 @@ class PlayerActivity : AppCompatActivity() {
         root.setOnClickListener { controls.visibility = if (controls.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
         setContentView(root)
         title.text = mediaUri.lastPathSegment?.substringAfterLast('/') ?: "MPM Player"
+    }
+
+    private var playbackStartRequested = false
+
+    private fun startPlaybackAfterRendererReady() {
+        if (playbackStartRequested || isFinishing || isDestroyed) return
+        playbackStartRequested = true
+        try {
+            Log.i("MPMPlayer", "Renderizador listo; iniciando carga del archivo")
+            MpmEngine.loadUri(this, mediaUri)
+            handler.post(updater)
+        } catch (error: Exception) {
+            Log.e("MPMPlayer", "Falló la carga del archivo", error)
+            showPlayerError("No se pudo cargar el video. Detalle: ${error.message ?: error.javaClass.simpleName}")
+        }
     }
 
     private fun showPlayerError(message: String) {
