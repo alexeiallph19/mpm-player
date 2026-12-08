@@ -5,7 +5,9 @@
 #include <mpv/client.h>
 #include <mpv/render.h>
 #include <mpv/render_gl.h>
+extern "C" {
 #include <libavcodec/jni.h>
+}
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
