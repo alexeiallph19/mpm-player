@@ -100,12 +100,12 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.mpmplayer.android'|versionCode='67'|versionName='0.4.1'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.mpmplayer.android'|versionCode='68'|versionName='0.4.2'"
 
       - name: Upload signed ABI APK
         uses: actions/upload-artifact@v7
         with:
-          name: MPM-Player-0.4.1-${{ matrix.abi }}-signed
+          name: MPM-Player-0.4.2-${{ matrix.abi }}-signed
           path: mpm-app/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
