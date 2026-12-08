@@ -175,16 +175,25 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun initializeEngine() {
         MpmEngine.create(applicationContext)
-        MpmEngine.setOptionString("config", "no")
-        MpmEngine.setOptionString("vo", "libmpv")
-        MpmEngine.setOptionString("opengl-es", "yes")
-                MpmEngine.setOptionString("hwdec", if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no")
-        MpmEngine.setOptionString("ao", "audiotrack")
-        MpmEngine.setOptionString("input-default-bindings", "no")
-        MpmEngine.setOptionString("osc", "no")
-        MpmEngine.setOptionString("osd-level", "0")
-        MpmEngine.setOptionString("keep-open", "yes")
-        MpmEngine.setOptionString("save-position-on-quit", "no")
+        fun option(name: String, value: String) {
+            val result = MpmEngine.setOptionString(name, value)
+            check(result >= 0) {
+                "No se pudo configurar libmpv ($name=$value): $result"
+            }
+        }
+        option("config", "no")
+        option("vo", "libmpv")
+        option("opengl-es", "yes")
+        option(
+            "hwdec",
+            if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no"
+        )
+        option("ao", "audiotrack")
+        option("input-default-bindings", "no")
+        option("osc", "no")
+        option("osd-level", "0")
+        option("keep-open", "yes")
+        option("save-position-on-quit", "no")
         MpmEngine.init()
         initialized = true
     }
