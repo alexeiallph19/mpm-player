@@ -15,8 +15,15 @@ android {
         versionCode 67
         versionName '0.4.1'
         ndk { abiFilters.addAll(selectedMpmAbi ? [selectedMpmAbi] : ['armeabi-v7a', 'arm64-v8a']) }
-        externalNativeBuild {
-            cmake { cppFlags '-std=c++17 -fexceptions -frtti' }
+        externalNativeBuild { cmake { cppFlags '-std=c++17 -fexceptions -frtti' } }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('MPM_KEYSTORE_PATH') ?: 'missing-release-keystore.jks')
+            storePassword System.getenv('MPM_KEYSTORE_PASSWORD') ?: ''
+            keyAlias System.getenv('MPM_KEY_ALIAS') ?: ''
+            keyPassword System.getenv('MPM_KEY_PASSWORD') ?: ''
         }
     }
 
@@ -24,14 +31,13 @@ android {
         debug { minifyEnabled false }
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
     }
 
     sourceSets { main { jniLibs.srcDirs = ['src/main/jniLibs'] } }
-    externalNativeBuild {
-        cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' }
-    }
+    externalNativeBuild { cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' } }
     packaging { jniLibs { useLegacyPackaging = true } }
 }
 
