@@ -5,6 +5,13 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.opengl.GLSurfaceView
 
+/**
+ * Process-wide owner of the libmpv handle.
+ *
+ * All JNI access is serialized on this object's monitor. Renderer calls originate on
+ * GLSurfaceView's GL thread; lifecycle teardown takes the same monitor before destroying
+ * the native handle, so a GL operation cannot race native destruction.
+ */
 object MpmEngine {
     @Volatile private var handle: Long = 0L
     private var currentFile: ParcelFileDescriptor? = null
@@ -18,9 +25,11 @@ object MpmEngine {
 
     @Synchronized fun create(context: Context) {
         check(handle == 0L) { "MPM engine is already created" }
-        handle = nativeCreate(context.applicationContext)
-        check(handle != 0L) { "Could not create libmpv instance" }
+        val created = nativeCreate(context.applicationContext)
+        check(created != 0L) { "Could not create libmpv instance" }
+        handle = created
         rendererActive = false
+        rendererOperationInProgress = false
     }
 
     @Synchronized fun init() {
@@ -33,11 +42,12 @@ object MpmEngine {
         nativeSetRenderTarget(requireHandleLocked(), view)
     }
 
-    /** Must be called on the GLSurfaceView GL thread with its EGL context current. */
-    fun initializeRenderer(): Int {
+    /** Must run on the GLSurfaceView GL thread while its EGL context is current. */
+    @Synchronized fun initializeRenderer(): Int {
+        check(handle != 0L) { "MPM engine is not initialized" }
         rendererOperationInProgress = true
         try {
-            val result = nativeInitializeRenderer(requireHandleLocked())
+            val result = nativeInitializeRenderer(handle)
             rendererActive = result >= 0
             return result
         } finally {
@@ -45,14 +55,16 @@ object MpmEngine {
         }
     }
 
-    /** Must be called on the same GL thread/context used by initializeRenderer(). */
-    fun renderFrame() {
-        if (rendererActive) nativeRenderFrame(requireHandleLocked())
+    /** Must run on the same GL thread/context used by initializeRenderer(). */
+    @Synchronized fun renderFrame() {
+        if (handle != 0L && rendererActive && !rendererOperationInProgress) {
+            nativeRenderFrame(handle)
+        }
     }
 
-    /** Must be called on the GLSurfaceView GL thread before the engine is destroyed. */
-    fun releaseRenderer() {
-        if (handle == 0L) return
+    /** Must run on the GLSurfaceView GL thread before the engine is destroyed. */
+    @Synchronized fun releaseRenderer() {
+        if (handle == 0L || !rendererActive) return
         rendererOperationInProgress = true
         try {
             nativeReleaseRenderer(handle)
@@ -70,6 +82,7 @@ object MpmEngine {
         val previous = currentFile
         currentFile = next
         try {
+            // Keep the descriptor alive after loadfile returns: mpv opens the URL asynchronously.
             commandLocked(arrayOf("loadfile", "/proc/self/fd/${next.fd}", "replace"))
         } catch (error: Exception) {
             currentFile = previous
