@@ -4,11 +4,13 @@ import android.content.Context
 import android.opengl.GLSurfaceView
 import android.util.AttributeSet
 import android.opengl.GLES20
+import android.util.Log
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 class MpmVideoSurface @JvmOverloads constructor(
-    context: Context, attrs: AttributeSet? = null
+    context: Context, attrs: AttributeSet? = null,
+    private val onRendererError: (Int) -> Unit = {}
 ) : GLSurfaceView(context, attrs), GLSurfaceView.Renderer {
     init {
         setEGLContextClientVersion(2)
@@ -18,9 +20,18 @@ class MpmVideoSurface @JvmOverloads constructor(
         MpmEngine.setRenderTarget(this)
     }
 
+    @Volatile private var rendererErrorReported = false
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        val result = MpmEngine.initializeRenderer()
-        check(result >= 0) { "No se pudo crear el renderizador de MPM: $result" }
+        val result = try { MpmEngine.initializeRenderer() } catch (error: Throwable) {
+            Log.e("MPMPlayer", "Excepción al inicializar OpenGL/libmpv", error)
+            -10000
+        }
+        if (result < 0 && !rendererErrorReported) {
+            rendererErrorReported = true
+            Log.e("MPMPlayer", "No se pudo crear el renderizador de MPM: $result")
+            post { onRendererError(result) }
+        }
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
