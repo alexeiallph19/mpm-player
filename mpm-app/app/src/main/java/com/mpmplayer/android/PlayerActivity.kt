@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.util.Log
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -72,15 +73,27 @@ class PlayerActivity : AppCompatActivity() {
             or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        initializeEngine()
-        buildPlayerUi()
-        MpmEngine.loadUri(this, mediaUri)
-        handler.post(updater)
+        try {
+            Log.i("MPMPlayer", "Abriendo archivo; esquema=${mediaUri.scheme}, tipo=${contentResolver.getType(mediaUri)}")
+            initializeEngine()
+            buildPlayerUi()
+            MpmEngine.loadUri(this, mediaUri)
+            handler.post(updater)
+        } catch (error: Exception) {
+            Log.e("MPMPlayer", "Falló el inicio del reproductor", error)
+            try { MpmEngine.destroy() } catch (cleanup: Exception) {
+                Log.e("MPMPlayer", "Falló la limpieza del motor", cleanup)
+            }
+            initialized = false
+            showPlayerError("No se pudo iniciar el video. Detalle: ${error.message ?: error.javaClass.simpleName}")
+        }
     }
 
     private fun buildPlayerUi() {
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
-        surface = MpmVideoSurface(this)
+        surface = MpmVideoSurface(this) { code ->
+            showPlayerError("No se pudo iniciar el renderizador de video (código $code). Revisa el registro MPMPlayer.")
+        }
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -130,6 +143,19 @@ class PlayerActivity : AppCompatActivity() {
         root.setOnClickListener { controls.visibility = if (controls.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
         setContentView(root)
         title.text = mediaUri.lastPathSegment?.substringAfterLast('/') ?: "MPM Player"
+    }
+
+    private fun showPlayerError(message: String) {
+        if (isFinishing || isDestroyed) return
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            AlertDialog.Builder(this)
+                .setTitle("MPM Player")
+                .setMessage(message)
+                .setCancelable(false)
+                .setPositiveButton("Volver a la biblioteca") { _, _ -> finish() }
+                .show()
+        }
     }
 
     private fun initializeEngine() {
