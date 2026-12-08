@@ -9,6 +9,7 @@ object MpmEngine {
     @Volatile private var handle: Long = 0L
     private var currentFile: ParcelFileDescriptor? = null
     @Volatile private var rendererActive = false
+    @Volatile private var rendererOperationInProgress = false
 
     init {
         System.loadLibrary("mpv")
@@ -34,9 +35,14 @@ object MpmEngine {
 
     /** Must be called on the GLSurfaceView GL thread with its EGL context current. */
     fun initializeRenderer(): Int {
-        val result = nativeInitializeRenderer(requireHandleLocked())
-        rendererActive = result >= 0
-        return result
+        rendererOperationInProgress = true
+        try {
+            val result = nativeInitializeRenderer(requireHandleLocked())
+            rendererActive = result >= 0
+            return result
+        } finally {
+            rendererOperationInProgress = false
+        }
     }
 
     /** Must be called on the same GL thread/context used by initializeRenderer(). */
@@ -46,9 +52,13 @@ object MpmEngine {
 
     /** Must be called on the GLSurfaceView GL thread before the engine is destroyed. */
     fun releaseRenderer() {
-        if (handle != 0L && rendererActive) {
+        if (handle == 0L) return
+        rendererOperationInProgress = true
+        try {
             nativeReleaseRenderer(handle)
             rendererActive = false
+        } finally {
+            rendererOperationInProgress = false
         }
     }
 
@@ -71,7 +81,7 @@ object MpmEngine {
 
     @Synchronized fun destroy() {
         if (handle != 0L) {
-            check(!rendererActive) {
+            check(!rendererActive && !rendererOperationInProgress) {
                 "El renderizador debe liberarse desde el hilo OpenGL antes de destruir libmpv"
             }
             check(nativeDestroy(handle)) {
