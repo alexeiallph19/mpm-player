@@ -125,6 +125,8 @@ meson_build "$WORK/libass" \
 
 # GPU rendering dependency, built with OpenGL support and no Vulkan backend.
 clone_tag https://github.com/haasn/libplacebo.git v6.338.2 "$WORK/libplacebo"
+# libplacebo keeps glad and other renderer helpers in git submodules.
+git -C "$WORK/libplacebo" submodule update --init --recursive
 meson_build "$WORK/libplacebo" \
   -Dopengl=enabled -Dvulkan=disabled -Dgl-proc-addr=enabled \
   -Dglslang=disabled -Dshaderc=disabled -Dlcms=disabled \
