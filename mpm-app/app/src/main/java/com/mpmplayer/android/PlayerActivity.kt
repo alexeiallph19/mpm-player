@@ -264,7 +264,11 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        if (::surface.isInitialized) surface.onPause()
+        // Release the libmpv OpenGL context while GLSurfaceView still owns its EGL thread.
+        if (::surface.isInitialized) {
+            surface.releaseRendererBeforePause()
+            surface.onPause()
+        }
         super.onPause()
     }
 
@@ -280,8 +284,13 @@ class PlayerActivity : AppCompatActivity() {
                     prefs.edit().remove("resume:${mediaUri}").apply()
                 }
             } catch (_: Exception) {}
-            try { MpmEngine.destroy() } catch (_: Exception) {}
-            initialized = false
+            try {
+                MpmEngine.destroy()
+                initialized = false
+            } catch (error: Exception) {
+                // Do not force-free native GL state from the UI thread if GL cleanup failed.
+                Log.e("MPMPlayer", "Se conserva el motor porque no se confirmó la liberación segura del renderizador", error)
+            }
         }
         super.onDestroy()
     }
