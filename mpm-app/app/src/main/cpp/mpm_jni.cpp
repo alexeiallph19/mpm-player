@@ -7,7 +7,6 @@
 #include <mpv/render_gl.h>
 #include <libavcodec/jni.h>
 #include <cstdint>
-#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -196,7 +195,7 @@ extern "C" JNIEXPORT jint JNICALL
 Java_com_mpmplayer_android_engine_MpmEngine_nativeInitializeRenderer(JNIEnv*, jclass, jlong h) {
     auto* i = fromHandle(h); if (!i || !i->mpv) return MPV_ERROR_INVALID_PARAMETER;
     if (i->render) { mpv_render_context_free(i->render); i->render = nullptr; }
-    mpv_opengl_init_params gl = { getProcAddress, nullptr, nullptr };
+    mpv_opengl_init_params gl = { getProcAddress, nullptr };
     mpv_render_param params[] = {
         { MPV_RENDER_PARAM_API_TYPE, const_cast<char*>(MPV_RENDER_API_TYPE_OPENGL) },
         { MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &gl },
@@ -213,7 +212,6 @@ Java_com_mpmplayer_android_engine_MpmEngine_nativeRenderFrame(JNIEnv*, jclass, j
     auto* i = fromHandle(h); if (!i || !i->render) return;
     GLint fbo = 0, width = 0, height = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
-    glGetIntegerv(GL_VIEWPORT, (GLint[4]){0,0,0,0});
     GLint viewport[4] = {0,0,0,0}; glGetIntegerv(GL_VIEWPORT, viewport);
     width = viewport[2]; height = viewport[3];
     mpv_opengl_fbo target = { fbo, width, height, 0 };
