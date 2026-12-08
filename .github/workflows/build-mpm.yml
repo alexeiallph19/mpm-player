@@ -1,4 +1,4 @@
-name: Build MPM native engine
+name: Build MPM Player signed release
 
 on:
   workflow_dispatch:
@@ -21,30 +21,59 @@ jobs:
         abi: [arm64-v8a, armeabi-v7a]
     steps:
       - uses: actions/checkout@v7
+
       - name: Install build tools
         run: |
           sudo apt-get update
           sudo apt-get install -y git ninja-build meson nasm yasm pkg-config cmake
+
       - name: Install Android SDK tools
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
+
       - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
         with:
           gradle-version: '9.9.3'
           cache-read-only: false
-      - name: Install NDK and CMake
-        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
-      - name: Build libmpv directly from upstream source
+
+      - name: Install NDK, CMake and Build Tools
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1" "build-tools;36.0.0"
+
+      - name: Restore and validate permanent signing key
+        env:
+          MPM_KEYSTORE_BASE64: ${{ secrets.MPM_KEYSTORE_BASE64 }}
+          MPM_KEYSTORE_PASSWORD: ${{ secrets.MPM_KEYSTORE_PASSWORD }}
+          MPM_KEY_ALIAS: ${{ secrets.MPM_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          for name in MPM_KEYSTORE_BASE64 MPM_KEYSTORE_PASSWORD MPM_KEY_ALIAS; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required repository secret $name is missing."
+              exit 1
+            fi
+          done
+          printf '%s' "$MPM_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/mpm-player-release.jks"
+          DECODED_SIZE=$(wc -c < "$RUNNER_TEMP/mpm-player-release.jks" | tr -d ' ')
+          if [ "$DECODED_SIZE" -ne 2766 ]; then
+            echo "::error::The restored keystore size does not match the known permanent keystore."
+            exit 1
+          fi
+          keytool -list -keystore "$RUNNER_TEMP/mpm-player-release.jks" -storepass "$MPM_KEYSTORE_PASSWORD" -alias "$MPM_KEY_ALIAS" >/dev/null
+          echo "Permanent signing key restored and alias validated."
+
+      - name: Build upstream libmpv 0.42.0 for Android
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: bash scripts/build-libmpv-ndk.sh "${{ matrix.abi }}"
+
       - name: Stage native engine
         run: |
           mkdir -p mpm-app/app/src/main/jniLibs/${{ matrix.abi }}
@@ -53,13 +82,30 @@ jobs:
           cp out/${{ matrix.abi }}/include/mpv/*.h mpm-app/app/src/main/third_party/libmpv/include/mpv/
           mkdir -p mpm-app/app/src/main/third_party/ffmpeg/include/libavcodec
           cp out/${{ matrix.abi }}/include/libavcodec/jni.h mpm-app/app/src/main/third_party/ffmpeg/include/libavcodec/
-      - name: Build MPM Android app and its own JNI
+
+      - name: Build signed Release APK
+        env:
+          MPM_KEYSTORE_PATH: ${{ runner.temp }}/mpm-player-release.jks
+          MPM_KEYSTORE_PASSWORD: ${{ secrets.MPM_KEYSTORE_PASSWORD }}
+          MPM_KEY_ALIAS: ${{ secrets.MPM_KEY_ALIAS }}
+          MPM_KEY_PASSWORD: ${{ secrets.MPM_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          if [ -z "$MPM_KEYSTORE_PASSWORD" ] || [ -z "$MPM_KEY_ALIAS" ] || [ -z "$MPM_KEY_PASSWORD" ]; then
+            echo "::error::One or more permanent signing secrets are unavailable."
+            exit 1
+          fi
           cd mpm-app
-          gradle --no-daemon assembleDebug -PmpmAbi="${{ matrix.abi }}"
-      - name: Upload ABI test package
+          gradle --no-daemon assembleRelease -PmpmAbi="${{ matrix.abi }}" --stacktrace
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.mpmplayer.android'|versionCode='67'|versionName='0.4.1'"
+
+      - name: Upload signed ABI APK
         uses: actions/upload-artifact@v7
         with:
-          name: MPM-engine-${{ matrix.abi }}
-          path: mpm-app/app/build/outputs/apk/debug/*.apk
+          name: MPM-Player-0.4.1-${{ matrix.abi }}-signed
+          path: mpm-app/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          retention-days: 7
