@@ -146,6 +146,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private var playbackStartRequested = false
+    private var rendererReleaseConfirmed = true
 
     private fun startPlaybackAfterRendererReady() {
         if (playbackStartRequested || isFinishing || isDestroyed) return
@@ -275,7 +276,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onPause() {
         // Release the libmpv OpenGL context while GLSurfaceView still owns its EGL thread.
         if (::surface.isInitialized) {
-            surface.releaseRendererBeforePause()
+            rendererReleaseConfirmed = surface.releaseRendererBeforePause()
             surface.onPause()
         }
         super.onPause()
@@ -293,12 +294,17 @@ class PlayerActivity : AppCompatActivity() {
                     prefs.edit().remove("resume:${mediaUri}").apply()
                 }
             } catch (_: Exception) {}
-            try {
-                MpmEngine.destroy()
-                initialized = false
-            } catch (error: Exception) {
-                // Do not force-free native GL state from the UI thread if GL cleanup failed.
-                Log.e("MPMPlayer", "Se conserva el motor porque no se confirmó la liberación segura del renderizador", error)
+            if (rendererReleaseConfirmed) {
+                try {
+                    MpmEngine.destroy()
+                    initialized = false
+                } catch (error: Exception) {
+                    // Do not force-free native GL state from the UI thread if GL cleanup failed.
+                    Log.e("MPMPlayer", "No se destruyó libmpv porque la liberación del renderizador no fue segura", error)
+                }
+            } else {
+                // A timed-out GL handoff is safer as a process-lifetime leak than a native use-after-free.
+                Log.e("MPMPlayer", "Se conserva el motor nativo: no se confirmó la liberación en el hilo GL")
             }
         }
         super.onDestroy()
