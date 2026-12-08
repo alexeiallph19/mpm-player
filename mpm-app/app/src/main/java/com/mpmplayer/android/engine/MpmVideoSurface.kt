@@ -10,7 +10,8 @@ import javax.microedition.khronos.opengles.GL10
 
 class MpmVideoSurface @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
-    private val onRendererError: (Int) -> Unit = {}
+    private val onRendererError: (Int) -> Unit = {},
+    private val onRendererReady: () -> Unit = {}
 ) : GLSurfaceView(context, attrs), GLSurfaceView.Renderer {
     init {
         setEGLContextClientVersion(2)
@@ -31,6 +32,9 @@ class MpmVideoSurface @JvmOverloads constructor(
             rendererErrorReported = true
             Log.e("MPMPlayer", "No se pudo crear el renderizador de MPM: $result")
             post { onRendererError(result) }
+        } else if (result >= 0) {
+            Log.i("MPMPlayer", "Contexto de renderizado libmpv creado correctamente")
+            post { onRendererReady() }
         }
     }
 
