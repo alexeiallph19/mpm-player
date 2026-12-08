@@ -74,10 +74,18 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: bash scripts/build-libmpv-ndk.sh "${{ matrix.abi }}"
 
-      - name: Stage native engine
+      - name: Stage native engine and Android C++ runtime
         run: |
-          mkdir -p mpm-app/app/src/main/jniLibs/${{ matrix.abi }}
-          cp out/${{ matrix.abi }}/lib/libmpv.so mpm-app/app/src/main/jniLibs/${{ matrix.abi }}/
+          ABI="${{ matrix.abi }}"
+          case "$ABI" in
+            arm64-v8a) NDK_TRIPLE=aarch64-linux-android ;;
+            armeabi-v7a) NDK_TRIPLE=arm-linux-androideabi ;;
+            *) echo "Unsupported ABI: $ABI"; exit 2 ;;
+          esac
+          JNI_DIR="mpm-app/app/src/main/jniLibs/$ABI"
+          mkdir -p "$JNI_DIR"
+          cp "out/$ABI/lib/libmpv.so" "$JNI_DIR/"
+          cp "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$NDK_TRIPLE/libc++_shared.so" "$JNI_DIR/"
           mkdir -p mpm-app/app/src/main/third_party/libmpv/include/mpv
           cp out/${{ matrix.abi }}/include/mpv/*.h mpm-app/app/src/main/third_party/libmpv/include/mpv/
           mkdir -p mpm-app/app/src/main/third_party/ffmpeg/include/libavcodec
@@ -102,13 +110,13 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
           echo "$BADGING" | grep -F "package: name='com.mpmplayer.android'"
-          echo "$BADGING" | grep -F "versionCode='69'"
-          echo "$BADGING" | grep -F "versionName='0.4.3'"
+          echo "$BADGING" | grep -F "versionCode='70'"
+          echo "$BADGING" | grep -F "versionName='0.4.4'"
 
       - name: Upload signed ABI APK
         uses: actions/upload-artifact@v7
         with:
-          name: MPM-Player-0.4.3-${{ matrix.abi }}-signed
+          name: MPM-Player-0.4.4-${{ matrix.abi }}-signed
           path: mpm-app/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
