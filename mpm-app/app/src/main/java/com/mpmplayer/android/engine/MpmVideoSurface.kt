@@ -79,11 +79,9 @@ class MpmVideoSurface @JvmOverloads constructor(
      */
     fun releaseRendererBeforePause(): Boolean {
         paused.set(true)
-        if (!MpmEngine.isRendererActive()) {
-            rendererReady.set(false)
-            return true
-        }
-
+        // Always enqueue the release behind any in-flight onSurfaceCreated/init call.
+        // This closes the race where Activity.onPause observes rendererActive=false just
+        // before the GL thread finishes creating the native render context.
         val latch = CountDownLatch(1)
         queueEvent {
             try {
