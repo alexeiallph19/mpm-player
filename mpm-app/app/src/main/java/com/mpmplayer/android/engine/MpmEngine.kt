@@ -24,7 +24,8 @@ object MpmEngine {
 
     @Synchronized fun init() {
         check(handle != 0L) { "Create the MPM engine before initialization" }
-        nativeInitialize(handle)
+        val result = nativeInitialize(handle)
+        check(result >= 0) { "libmpv no pudo inicializarse: $result" }
     }
 
     fun setRenderTarget(view: GLSurfaceView) = nativeSetRenderTarget(requireHandle(), view)
@@ -55,7 +56,10 @@ object MpmEngine {
         currentFile = null
     }
 
-    fun command(arguments: Array<out String>) = nativeCommand(requireHandle(), arguments)
+    fun command(arguments: Array<out String>) {
+        val result = nativeCommand(requireHandle(), arguments)
+        check(result >= 0) { "libmpv rechazó la orden '${arguments.firstOrNull() ?: "?"}': $result" }
+    }
     fun setOptionString(name: String, value: String): Int = nativeSetOptionString(requireHandle(), name, value)
     fun getPropertyInt(name: String): Int? = nativeGetPropertyInt(requireHandle(), name)
     fun setPropertyInt(name: String, value: Int) = nativeSetPropertyInt(requireHandle(), name, value)
@@ -72,10 +76,10 @@ object MpmEngine {
     }
 
     @JvmStatic private external fun nativeCreate(context: Context): Long
-    @JvmStatic private external fun nativeInitialize(handle: Long)
+    @JvmStatic private external fun nativeInitialize(handle: Long): Int
     @JvmStatic private external fun nativeDestroy(handle: Long)
     @JvmStatic private external fun nativeSetOptionString(handle: Long, name: String, value: String): Int
-    @JvmStatic private external fun nativeCommand(handle: Long, arguments: Array<out String>)
+    @JvmStatic private external fun nativeCommand(handle: Long, arguments: Array<out String>): Int
     @JvmStatic private external fun nativeGetPropertyInt(handle: Long, name: String): Int?
     @JvmStatic private external fun nativeSetPropertyInt(handle: Long, name: String, value: Int)
     @JvmStatic private external fun nativeGetPropertyDouble(handle: Long, name: String): Double?
