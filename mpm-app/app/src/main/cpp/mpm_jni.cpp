@@ -88,13 +88,13 @@ Java_com_mpmplayer_android_engine_MpmEngine_nativeCreate(JNIEnv* env, jclass, jo
     return static_cast<jlong>(reinterpret_cast<intptr_t>(instance));
 }
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jint JNICALL
 Java_com_mpmplayer_android_engine_MpmEngine_nativeInitialize(JNIEnv*, jclass, jlong handle) {
     auto* i = fromHandle(handle);
-    if (i && i->mpv) {
-        int result = mpv_initialize(i->mpv);
-        if (result < 0) LOGE("mpv_initialize failed: %s", mpv_error_string(result));
-    }
+    if (!i || !i->mpv) return MPV_ERROR_INVALID_PARAMETER;
+    int result = mpv_initialize(i->mpv);
+    if (result < 0) LOGE("mpv_initialize failed: %s", mpv_error_string(result));
+    return result;
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -115,10 +115,10 @@ Java_com_mpmplayer_android_engine_MpmEngine_nativeSetOptionString(JNIEnv* env, j
     return mpv_set_option_string(i->mpv, k.c_str(), v.c_str());
 }
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jint JNICALL
 Java_com_mpmplayer_android_engine_MpmEngine_nativeCommand(JNIEnv* env, jclass, jlong handle, jobjectArray args) {
     auto* i = fromHandle(handle);
-    if (!i || !i->mpv || !args) return;
+    if (!i || !i->mpv || !args) return MPV_ERROR_INVALID_PARAMETER;
     jsize count = env->GetArrayLength(args);
     std::vector<std::string> values;
     std::vector<const char*> argv;
@@ -132,6 +132,7 @@ Java_com_mpmplayer_android_engine_MpmEngine_nativeCommand(JNIEnv* env, jclass, j
     argv.push_back(nullptr);
     int result = mpv_command(i->mpv, argv.data());
     if (result < 0) LOGE("mpv_command failed: %s", mpv_error_string(result));
+    return result;
 }
 
 extern "C" JNIEXPORT jobject JNICALL
