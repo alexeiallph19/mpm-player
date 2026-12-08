@@ -1,5 +1,12 @@
 package com.mpmplayer.android
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.MediaStore
+import android.provider.DocumentsContract
+import android.widget.ImageView
+import java.util.Locale
 import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -21,6 +28,19 @@ class MainActivity : AppCompatActivity() {
             } catch (_: SecurityException) {}
             launchPlayer(it)
         }
+    }
+
+    private lateinit var libraryList: LinearLayout
+    private lateinit var libraryStatus: TextView
+    private lateinit var permissionRow: View
+    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let {
+            try { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: SecurityException) {}
+            showFolderContents(it)
+        }
+    }
+    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) loadLibrary() else { libraryStatus.text = "Permite el acceso a vídeos."; permissionRow.visibility = View.VISIBLE }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,19 +80,28 @@ class MainActivity : AppCompatActivity() {
         })
         page.addView(sectionLabel("BIBLIOTECA"))
         page.addView(TextView(this).apply {
-            text = "Tu contenido,\nsin complicaciones."
+            text = "Tus vídeos, en un solo lugar."
             textSize = 25f
             setTextColor(0xFFF0F0F0.toInt())
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setLineSpacing(dp(2).toFloat(), 1f)
             setPadding(0, dp(9), 0, dp(18))
         })
+        libraryStatus = TextView(this).apply { text = "Buscando vídeos…"; textSize = 12f; setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(10), 0, dp(10)) }
+        page.addView(libraryStatus)
+        libraryList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(libraryList)
+        permissionRow = action("▣", "PERMITIR ACCESO A VÍDEOS", "Necesario para detectar archivos") {
+            val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+            permissionRequest.launch(p)
+        }
+        permissionRow.visibility = View.GONE
+        page.addView(permissionRow)
+        page.addView(action("↻", "ACTUALIZAR BIBLIOTECA", "Volver a buscar vídeos") { checkLibraryPermission() })
         page.addView(action("▣", "ABRIR ARCHIVO", "Seleccionar vídeo o audio") {
             openMedia.launch(arrayOf("video/*", "audio/*"))
         })
-        page.addView(action("▤", "EXPLORAR CARPETAS", "Abrir una ubicación del dispositivo") {
-            startActivity(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
-        })
+        page.addView(action("▤", "EXPLORAR CARPETAS", "Mostrar vídeos de una carpeta") { folderPicker.launch(null) })
         page.addView(rule(), LinearLayout.LayoutParams(-1, dp(1)).apply {
             topMargin = dp(22); bottomMargin = dp(18)
         })
@@ -90,6 +119,80 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(16), 0, dp(8))
         })
         setContentView(scroll)
+        checkLibraryPermission()
+    }
+
+    private fun checkLibraryPermission() {
+        val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+        if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) loadLibrary()
+        else { libraryStatus.text = "Concede acceso para detectar vídeos."; permissionRow.visibility = View.VISIBLE }
+    }
+    override fun onResume() {
+        super.onResume()
+        if (::libraryList.isInitialized && hasLibraryPermission()) loadLibrary()
+    }
+    private fun hasLibraryPermission(): Boolean {
+        val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+        return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+    }
+    private fun loadLibrary() {
+        if (!::libraryList.isInitialized) return
+        libraryList.removeAllViews()
+        val cols = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE)
+        var count = 0
+        try {
+            contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null, MediaStore.Video.Media.DATE_ADDED + " DESC")?.use { c ->
+                val id = c.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val name = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val dur = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+                val size = c.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+                while (c.moveToNext()) {
+                    val uri = Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(id).toString())
+                    libraryList.addView(mediaRow(uri, c.getString(name) ?: "Vídeo", c.getLong(dur), c.getLong(size)))
+                    count++
+                }
+            }
+            libraryStatus.text = if (count == 0) "No se encontraron vídeos. Explora una carpeta." else "$count vídeos encontrados"
+            permissionRow.visibility = View.GONE
+        } catch (e: Exception) { libraryStatus.text = "Error al leer vídeos: ${e.localizedMessage}" }
+    }
+    private fun showFolderContents(tree: Uri) {
+        libraryList.removeAllViews()
+        var count = 0
+        try {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            val cols = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE)
+            contentResolver.query(children, cols, null, null, DocumentsContract.Document.COLUMN_DISPLAY_NAME + " ASC")?.use { c ->
+                val id = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val name = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mime = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                val size = c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_SIZE)
+                while (c.moveToNext()) {
+                    val type = c.getString(mime) ?: ""
+                    if (!type.startsWith("video/") && !type.startsWith("audio/")) continue
+                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(id))
+                    libraryList.addView(mediaRow(uri, c.getString(name) ?: "Archivo", 0L, c.getLong(size)))
+                    count++
+                }
+            }
+            libraryStatus.text = if (count == 0) "No hay archivos multimedia en esta carpeta." else "$count archivos multimedia"
+        } catch (e: Exception) { libraryStatus.text = "No se pudo leer la carpeta: ${e.localizedMessage}" }
+    }
+    private fun mediaRow(uri: Uri, name: String, duration: Long, size: Long): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(9), dp(9), dp(9), dp(9))
+            background = GradientDrawable().apply { setColor(0xFF151515.toInt()); cornerRadius = dp(3).toFloat() }
+            isClickable = true; isFocusable = true; setOnClickListener { launchPlayer(uri) }
+        }
+        val image = ImageView(this).apply { setBackgroundColor(0xFF252525.toInt()); scaleType = ImageView.ScaleType.CENTER_CROP }
+        try { if (Build.VERSION.SDK_INT >= 29) image.setImageBitmap(contentResolver.loadThumbnail(uri, android.util.Size(dp(88), dp(56)), null)) } catch (_: Exception) {}
+        row.addView(image, LinearLayout.LayoutParams(dp(88), dp(56)))
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        info.addView(TextView(this).apply { text = name; textSize = 12f; maxLines = 2; setTextColor(0xFFF1F1F1.toInt()) })
+        val meta = if (duration > 0) String.format(Locale.US, "%02d:%02d", duration / 60000, (duration / 1000) % 60) else String.format(Locale.US, "%.1f MB", size / 1e6)
+        info.addView(TextView(this).apply { text = meta; textSize = 10f; setTextColor(0xFF929292.toInt()); setPadding(0, dp(4), 0, 0) })
+        row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        return row.apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) } }
     }
 
     private fun sectionLabel(value: String) = TextView(this).apply {
