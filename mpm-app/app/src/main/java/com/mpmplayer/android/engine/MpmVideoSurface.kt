@@ -43,6 +43,14 @@ class MpmVideoSurface @JvmOverloads constructor(
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        MpmEngine.renderFrame()
+        try {
+            MpmEngine.renderFrame()
+        } catch (error: Throwable) {
+            Log.e("MPMPlayer", "Error nativo al renderizar un frame", error)
+            if (!rendererErrorReported) {
+                rendererErrorReported = true
+                post { onRendererError(-10001) }
+            }
+        }
     }
 }
