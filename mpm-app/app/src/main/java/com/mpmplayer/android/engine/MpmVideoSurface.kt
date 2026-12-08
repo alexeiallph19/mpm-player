@@ -16,9 +16,10 @@ class MpmVideoSurface @JvmOverloads constructor(
     init {
         setEGLContextClientVersion(2)
         preserveEGLContextOnPause = true
+        // Register the JNI render target before GLSurfaceView starts its GL thread.
+        MpmEngine.setRenderTarget(this)
         setRenderer(this)
         renderMode = RENDERMODE_WHEN_DIRTY
-        MpmEngine.setRenderTarget(this)
     }
 
     @Volatile private var rendererErrorReported = false
