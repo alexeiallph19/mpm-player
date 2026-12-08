@@ -37,7 +37,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.4.1
         with:
-          gradle-version: '9.4.1'
+          gradle-version: '9.9.3'
           cache-read-only: false
       - name: Install NDK and CMake
         run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
