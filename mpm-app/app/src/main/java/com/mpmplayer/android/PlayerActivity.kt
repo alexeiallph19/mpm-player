@@ -77,7 +77,7 @@ class PlayerActivity : AppCompatActivity() {
             Log.i("MPMPlayer", "Abriendo archivo; esquema=${mediaUri.scheme}, tipo=${contentResolver.getType(mediaUri)}")
             initializeEngine()
             buildPlayerUi()
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             Log.e("MPMPlayer", "Falló el inicio del reproductor", error)
             try { MpmEngine.destroy() } catch (cleanup: Exception) {
                 Log.e("MPMPlayer", "Falló la limpieza del motor", cleanup)
