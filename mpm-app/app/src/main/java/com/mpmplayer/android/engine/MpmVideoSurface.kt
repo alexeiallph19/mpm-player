@@ -15,9 +15,9 @@ import javax.microedition.khronos.opengles.GL10
 /**
  * GL-thread owner for the libmpv render context.
  *
- * The EGL context is intentionally recreated after pause. onSurfaceCreated is the
- * single entry point that creates the matching libmpv render context, avoiding
- * duplicate initialization from both surface and Activity lifecycle callbacks.
+ * libmpv's render context is released before Activity pause. EGL may be preserved
+ * by Android or recreated, so renderer setup is retried from surface creation,
+ * surface change, and Activity resume on the GL thread.
  */
 class MpmVideoSurface @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
@@ -76,6 +76,11 @@ class MpmVideoSurface @JvmOverloads constructor(
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
+        // Some Android versions preserve the EGL surface and do not call
+        // onSurfaceCreated again after returning from another Activity.
+        if (!rendererReady.get() && !paused.get()) {
+            initializeRendererOnGlThread(surfaceEpoch.get())
+        }
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -132,8 +137,16 @@ class MpmVideoSurface @JvmOverloads constructor(
         // creates a race where renderer initialization is skipped and the video stays black.
         paused.set(false)
         super.onResume()
-        // Ensure a fresh frame is requested after the EGL surface/context is restored.
-        runCatching { requestRender() }
-        Log.i("MPMPlayer", "GLSurfaceView reanudada; esperando/restaurando contexto EGL")
+        // Do not rely exclusively on onSurfaceCreated: when EGL is preserved Android
+        // may resume the old surface without dispatching that callback.
+        runCatching {
+            queueEvent {
+                if (!rendererReady.get() && !paused.get()) {
+                    initializeRendererOnGlThread(surfaceEpoch.get())
+                }
+                requestRender()
+            }
+        }
+        Log.i("MPMPlayer", "GLSurfaceView reanudada; restaurando renderizador libmpv")
     }
 }
