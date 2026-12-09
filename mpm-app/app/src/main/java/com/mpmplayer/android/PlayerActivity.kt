@@ -99,20 +99,80 @@ class PlayerActivity : AppCompatActivity() {
             runOnUiThread { startPlaybackAfterRendererReady() }
         })
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
+
+        fun panelBackground(top: Int, bottom: Int, radius: Float) =
+            android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(top, bottom)
+            ).apply { cornerRadius = dp(radius.toInt()).toFloat() }
+
+        fun overlayButton(textValue: String, prominent: Boolean = false, action: () -> Unit) =
+            Button(this).apply {
+                text = textValue
+                textSize = if (prominent) 23f else 12f
+                isAllCaps = false
+                setTextColor(0xFFF5F5F5.toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = dp(if (prominent) 28 else 18).toFloat()
+                    setColor(if (prominent) 0xFFEEEEEE.toInt() else 0x33222222)
+                }
+                if (prominent) setTextColor(0xFF111111.toInt())
+                minHeight = 0
+                minimumHeight = 0
+                minWidth = dp(if (prominent) 54 else 64)
+                setPadding(dp(12), 0, dp(12), 0)
+                setOnClickListener { action() }
+            }
+
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(8), dp(12), dp(8))
+            background = panelBackground(0xCC080808.toInt(), 0x00000000, 0f)
+        }
+        title = TextView(this).apply {
+            setTextColor(0xFFF5F5F5.toInt())
+            textSize = 15f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+        }
+        topBar.addView(title, LinearLayout.LayoutParams(0, dp(42), 1f))
+        topBar.addView(overlayButton("⋮") { showPlayerMenu() }, LinearLayout.LayoutParams(dp(48), dp(42)))
+        val topParams = FrameLayout.LayoutParams(-1, -2, Gravity.TOP)
+        root.addView(topBar, topParams)
+
+        val center = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        center.addView(overlayButton("−10") { MpmEngine.command(arrayOf("seek", "-10", "relative")) },
+            LinearLayout.LayoutParams(dp(66), dp(48)).apply { marginEnd = dp(24) })
+        play = overlayButton("Ⅱ", true) { MpmEngine.command(arrayOf("cycle", "pause")) }
+        center.addView(play, LinearLayout.LayoutParams(dp(58), dp(58)))
+        center.addView(overlayButton("+10") { MpmEngine.command(arrayOf("seek", "10", "relative")) },
+            LinearLayout.LayoutParams(dp(66), dp(48)).apply { marginStart = dp(24) })
+        val centerParams = FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)
+        root.addView(center, centerParams)
+
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(9), dp(14), dp(9))
-            setBackgroundColor(0x44000000.toInt())
+            setPadding(dp(14), dp(10), dp(14), dp(12))
+            background = panelBackground(0x00000000, 0xE6090909.toInt(), 0f)
         }
-        title = TextView(this).apply { setTextColor(-1); textSize = 14f; maxLines = 1 }
-        controls.addView(title)
         val progressRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         position = label("00:00")
         duration = label("00:00")
         seek = SeekBar(this).apply {
             max = 1
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFFF2F2F2.toInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66FFFFFF)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) position.text = time(value.toDouble()) }
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (fromUser) position.text = time(value.toDouble())
+                }
                 override fun onStartTrackingTouch(bar: SeekBar?) { seeking = true }
                 override fun onStopTrackingTouch(bar: SeekBar?) {
                     MpmEngine.command(arrayOf("seek", bar?.progress?.toString() ?: "0", "absolute"))
@@ -121,35 +181,34 @@ class PlayerActivity : AppCompatActivity() {
             })
         }
         progressRow.addView(position)
-        progressRow.addView(seek, LinearLayout.LayoutParams(0, dp(34), 1f))
+        progressRow.addView(seek, LinearLayout.LayoutParams(0, dp(38), 1f))
         progressRow.addView(duration)
         controls.addView(progressRow)
-        val transport = LinearLayout(this).apply { gravity = Gravity.CENTER; weightSum = 3f }
-        transport.addView(button("−10") { MpmEngine.command(arrayOf("seek", "-10", "relative")) },
-            LinearLayout.LayoutParams(0, dp(42), 1f))
-        play = button("Ⅱ") { MpmEngine.command(arrayOf("cycle", "pause")) }
-        transport.addView(play, LinearLayout.LayoutParams(0, dp(42), 1f))
-        transport.addView(button("+10") { MpmEngine.command(arrayOf("seek", "10", "relative")) },
-            LinearLayout.LayoutParams(0, dp(42), 1f))
-        controls.addView(transport)
 
-        val tools = LinearLayout(this).apply { gravity = Gravity.CENTER; weightSum = 3f }
-        tools.addView(button("♫  AUDIO") { showTracks("audio") },
-            LinearLayout.LayoutParams(0, dp(36), 1f))
-        tools.addView(button("CC  SUB") { showTracks("sub") },
-            LinearLayout.LayoutParams(0, dp(36), 1f))
-        tools.addView(button("⋮  MENÚ") { showPlayerMenu() },
-            LinearLayout.LayoutParams(0, dp(36), 1f))
+        val tools = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        tools.addView(overlayButton("♫  Audio") { showTracks("audio") },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+        tools.addView(overlayButton("CC  Subtítulos") { showTracks("sub") },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
+        tools.addView(overlayButton("⋮  Menú") { showPlayerMenu() },
+            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) })
         controls.addView(tools)
-        val lp = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
-        lp.setMargins(dp(12), 0, dp(12), dp(16))
-        root.addView(controls, lp)
-        root.setOnClickListener { controls.visibility = if (controls.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
-        setContentView(root)
+        val bottomParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+        root.addView(controls, bottomParams)
+
         title.text = mediaUri.lastPathSegment?.substringAfterLast('/') ?: "MPM Player"
+        var controlsVisible = true
+        root.setOnClickListener {
+            controlsVisible = !controlsVisible
+            val visibility = if (controlsVisible) View.VISIBLE else View.GONE
+            topBar.visibility = visibility
+            center.visibility = visibility
+            controls.visibility = visibility
+        }
+        setContentView(root)
     }
 
-    private var playbackStartRequested = false
+        private var playbackStartRequested = false
     private var rendererReleaseConfirmed = true
 
     private fun startPlaybackAfterRendererReady() {
