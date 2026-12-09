@@ -111,17 +111,38 @@ class PlayerActivity : AppCompatActivity() {
                 text = textValue
                 textSize = if (prominent) 23f else 12f
                 isAllCaps = false
-                setTextColor(0xFFF5F5F5.toInt())
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                    cornerRadius = dp(if (prominent) 28 else 18).toFloat()
-                    setColor(if (prominent) 0xFFEEEEEE.toInt() else 0x33222222)
-                }
-                if (prominent) setTextColor(0xFF111111.toInt())
+                setTextColor(if (prominent) 0xFF101010.toInt() else 0xFFF5F5F5.toInt())
+                background = if (prominent) android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(0xFFF1F1F1.toInt())
+                } else android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
                 minHeight = 0
                 minimumHeight = 0
-                minWidth = dp(if (prominent) 54 else 64)
-                setPadding(dp(12), 0, dp(12), 0)
+                minWidth = dp(if (prominent) 56 else 54)
+                setPadding(dp(8), 0, dp(8), 0)
+                stateListAnimator = null
+                setOnClickListener { action() }
+            }
+
+        fun flatTool(icon: String, caption: String, action: () -> Unit) =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(8), dp(4), dp(8), dp(3))
+                addView(TextView(this@PlayerActivity).apply {
+                    text = icon
+                    textSize = 19f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFF5F5F5.toInt())
+                })
+                addView(TextView(this@PlayerActivity).apply {
+                    text = caption
+                    textSize = 10f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFBDBDBD.toInt())
+                })
                 setOnClickListener { action() }
             }
 
@@ -147,12 +168,33 @@ class PlayerActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        center.addView(overlayButton("−10") { MpmEngine.command(arrayOf("seek", "-10", "relative")) },
-            LinearLayout.LayoutParams(dp(66), dp(48)).apply { marginEnd = dp(24) })
-        play = overlayButton("Ⅱ", true) { MpmEngine.command(arrayOf("cycle", "pause")) }
+        fun skipControl(symbol: String, labelText: String, seconds: String) =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                addView(TextView(this@PlayerActivity).apply {
+                    text = symbol
+                    textSize = 34f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFF5F5F5.toInt())
+                    setShadowLayer(dp(5).toFloat(), 0f, 1f, 0x99000000.toInt())
+                }, LinearLayout.LayoutParams(dp(58), dp(38)))
+                addView(TextView(this@PlayerActivity).apply {
+                    text = labelText
+                    textSize = 10f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFE0E0E0.toInt())
+                })
+                setOnClickListener { MpmEngine.command(arrayOf("seek", seconds, "relative")) }
+            }
+        center.addView(skipControl("↶", "10 s", "-10"),
+            LinearLayout.LayoutParams(dp(70), dp(66)).apply { marginEnd = dp(25) })
+        play = overlayButton("▶", true) { MpmEngine.command(arrayOf("cycle", "pause")) }
         center.addView(play, LinearLayout.LayoutParams(dp(58), dp(58)))
-        center.addView(overlayButton("+10") { MpmEngine.command(arrayOf("seek", "10", "relative")) },
-            LinearLayout.LayoutParams(dp(66), dp(48)).apply { marginStart = dp(24) })
+        center.addView(skipControl("↷", "10 s", "10"),
+            LinearLayout.LayoutParams(dp(70), dp(66)).apply { marginStart = dp(25) })
         val centerParams = FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)
         root.addView(center, centerParams)
 
@@ -185,13 +227,17 @@ class PlayerActivity : AppCompatActivity() {
         progressRow.addView(duration)
         controls.addView(progressRow)
 
-        val tools = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        tools.addView(overlayButton("♫  Audio") { showTracks("audio") },
-            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
-        tools.addView(overlayButton("CC  Subtítulos") { showTracks("sub") },
-            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
-        tools.addView(overlayButton("⋮  Menú") { showPlayerMenu() },
-            LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) })
+        val tools = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            orientation = LinearLayout.HORIZONTAL
+            weightSum = 3f
+        }
+        tools.addView(flatTool("♫", "Audio") { showTracks("audio") },
+            LinearLayout.LayoutParams(0, dp(54), 1f))
+        tools.addView(flatTool("CC", "Subtítulos") { showTracks("sub") },
+            LinearLayout.LayoutParams(0, dp(54), 1f))
+        tools.addView(flatTool("⋯", "Más") { showPlayerMenu() },
+            LinearLayout.LayoutParams(0, dp(54), 1f))
         controls.addView(tools)
         val bottomParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
         root.addView(controls, bottomParams)
@@ -264,9 +310,11 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showTracks(kind: String) {
         if (!initialized) return
+        val isAudio = kind == "audio"
         val count = MpmEngine.getPropertyInt("track-list/count") ?: 0
-        val ids = mutableListOf<Int>()
-        val names = mutableListOf<String>()
+        val current = MpmEngine.getPropertyInt(if (isAudio) "aid" else "sid") ?: -1
+        val tracks = mutableListOf<Pair<Int, String>>()
+        if (!isAudio) tracks.add(-1 to "Desactivar subtítulos")
         for (i in 0 until count) {
             if (MpmEngine.getPropertyString("track-list/$i/type") != kind) continue
             val id = MpmEngine.getPropertyInt("track-list/$i/id") ?: continue
@@ -274,19 +322,113 @@ class PlayerActivity : AppCompatActivity() {
             val name = MpmEngine.getPropertyString("track-list/$i/title") ?: ""
             val codec = MpmEngine.getPropertyString("track-list/$i/codec") ?: ""
             val channels = MpmEngine.getPropertyInt("track-list/$i/demux-channel-count")
-            val isDefault = MpmEngine.getPropertyBoolean("track-list/$i/default") == true
-            ids.add(id)
-            val details = listOf("Pista $id", lang, name, codec, channels?.let { "${it}ch" }, if (isDefault) "Predeterminada" else null)
-            names.add(details.filterNotNull().filter { it.isNotBlank() }.joinToString(" · "))
+            val details = listOf(lang.uppercase(Locale.ROOT), name, codec, channels?.let { it.toString() + " canales" })
+                .filter { it.isNotBlank() }
+            val primary = details.firstOrNull() ?: ("Pista " + id)
+            val kindName = if (isAudio) "audio" else "subtítulos"
+            val secondary = details.drop(1).joinToString(" · ").ifBlank { "Pista de " + kindName }
+            tracks.add(id to (primary + "\n" + secondary))
         }
-        if (kind == "sub") { ids.add(0, -1); names.add(0, "Desactivar subtítulos") }
-        if (names.isEmpty()) { names.add("No hay pistas disponibles"); ids.add(-999) }
-        AlertDialog.Builder(this).setTitle(if (kind == "audio") "Pista de audio" else "Subtítulos")
-            .setItems(names.toTypedArray()) { _, which ->
-                val id = ids[which]
-                if (id == -999) return@setItems
-                MpmEngine.setPropertyInt(if (kind == "audio") "aid" else "sid", id)
-            }.show()
+
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(14))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF171717.toInt())
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), 0xFF353535.toInt())
+            }
+        }
+        shell.addView(TextView(this).apply {
+            text = if (isAudio) "Pista de audio" else "Subtítulos"
+            textSize = 20f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            setTextColor(0xFFF7F7F7.toInt())
+        })
+        shell.addView(TextView(this).apply {
+            text = if (tracks.isEmpty()) "Este archivo no contiene pistas disponibles"
+                else "Selecciona la pista que quieres utilizar"
+            textSize = 12f
+            setTextColor(0xFFAAAAAA.toInt())
+            setPadding(0, dp(5), 0, dp(14))
+        })
+
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (tracks.isEmpty()) {
+            list.addView(TextView(this).apply {
+                text = "No hay pistas disponibles"
+                textSize = 14f
+                setTextColor(0xFFE0E0E0.toInt())
+                setPadding(dp(4), dp(16), dp(4), dp(16))
+            })
+        } else {
+            tracks.forEach { (id, labelText) ->
+                val selected = id == current || (!isAudio && id == -1 && current <= 0)
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(14).toFloat()
+                        setColor(if (selected) 0xFF303030.toInt() else 0xFF222222.toInt())
+                    }
+                    isClickable = true
+                    isFocusable = true
+                }
+                val parts = labelText.split("\n", limit = 2)
+                val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                textColumn.addView(TextView(this).apply {
+                    text = parts[0]
+                    textSize = 14f
+                    setTextColor(0xFFF4F4F4.toInt())
+                    maxLines = 1
+                })
+                if (parts.size > 1) {
+                    textColumn.addView(TextView(this).apply {
+                        text = parts[1]
+                        textSize = 11f
+                        setTextColor(0xFFAAAAAA.toInt())
+                        maxLines = 2
+                    })
+                }
+                row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
+                if (selected) row.addView(TextView(this).apply {
+                    text = "✓"
+                    textSize = 18f
+                    setTextColor(0xFFFFFFFF.toInt())
+                    setPadding(dp(10), 0, 0, 0)
+                })
+                row.setOnClickListener {
+                    MpmEngine.setPropertyInt(if (isAudio) "aid" else "sid", id)
+                    dialog.dismiss()
+                }
+                list.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(7)
+                })
+            }
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            addView(list)
+        }
+        shell.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        shell.addView(TextView(this).apply {
+            text = "Cerrar"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFEAEAEA.toInt())
+            setPadding(0, dp(14), 0, dp(4))
+            setOnClickListener { dialog.dismiss() }
+        })
+        val dialog = AlertDialog.Builder(this).create()
+        dialog.setView(shell)
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout((resources.displayMetrics.widthPixels * 0.88f).toInt(),
+                dp(420).coerceAtMost((resources.displayMetrics.heightPixels * 0.82f).toInt()))
+            setGravity(Gravity.CENTER)
+        }
     }
 
     private fun showPlayerMenu() {
