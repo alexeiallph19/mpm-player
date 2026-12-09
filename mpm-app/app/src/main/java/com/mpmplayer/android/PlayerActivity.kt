@@ -348,7 +348,7 @@ class PlayerActivity : AppCompatActivity() {
             setPadding(dp(22), dp(20), dp(22), dp(16))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(0xF20D0D0D.toInt()); cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), 0x553FFFFFF.toInt())
+                setStroke(dp(1), 0x55FFFFFF.toInt())
             }
             isClickable = true
             setOnClickListener { }
