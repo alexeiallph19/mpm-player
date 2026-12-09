@@ -15,6 +15,7 @@ import android.opengl.GLSurfaceView
 object MpmEngine {
     @Volatile private var handle: Long = 0L
     private var currentFile: ParcelFileDescriptor? = null
+    private val subtitleFiles = mutableListOf<ParcelFileDescriptor>()
     @Volatile private var rendererActive = false
     @Volatile private var rendererOperationInProgress = false
 
@@ -92,6 +93,18 @@ object MpmEngine {
         previous?.close()
     }
 
+    @Synchronized fun addSubtitleUri(context: Context, uri: Uri) {
+        val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
+            ?: throw IllegalArgumentException("Android no pudo abrir el subtítulo")
+        try {
+            commandLocked(arrayOf("sub-add", "/proc/self/fd/" + descriptor.fd, "select"))
+            subtitleFiles.add(descriptor)
+        } catch (error: Exception) {
+            descriptor.close()
+            throw error
+        }
+    }
+
     @Synchronized fun destroy() {
         if (handle != 0L) {
             check(!rendererActive && !rendererOperationInProgress) {
@@ -104,6 +117,8 @@ object MpmEngine {
         }
         currentFile?.close()
         currentFile = null
+        subtitleFiles.forEach { try { it.close() } catch (_: Exception) {} }
+        subtitleFiles.clear()
     }
 
     @Synchronized fun command(arguments: Array<out String>) = commandLocked(arguments)
