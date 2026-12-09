@@ -89,6 +89,9 @@ jobs:
           cp "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$NDK_TRIPLE/libc++_shared.so" "$JNI_DIR/"
           test -s "$JNI_DIR/libmpv.so"
           test -s "$JNI_DIR/libc++_shared.so"
+          NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$NDK_BIN/llvm-readelf" -d "$JNI_DIR/libmpv.so" | grep -F "libc++_shared.so"
+          "$NDK_BIN/llvm-nm" -D --defined-only "$JNI_DIR/libc++_shared.so" | grep -F "__gxx_personality_v0"
           mkdir -p mpm-app/app/src/main/third_party/libmpv/include/mpv
           cp out/${{ matrix.abi }}/include/mpv/*.h mpm-app/app/src/main/third_party/libmpv/include/mpv/
           mkdir -p mpm-app/app/src/main/third_party/ffmpeg/include/libavcodec
@@ -113,15 +116,15 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
           echo "$BADGING" | grep -F "package: name='com.mpmplayer.android'"
-          echo "$BADGING" | grep -F "versionCode='74'"
-          echo "$BADGING" | grep -F "versionName='0.4.8'"
+          echo "$BADGING" | grep -F "versionCode='75'"
+          echo "$BADGING" | grep -F "versionName='0.4.9'"
           unzip -l "$APK" | grep -F "lib/${{ matrix.abi }}/libmpv.so"
           unzip -l "$APK" | grep -F "lib/${{ matrix.abi }}/libc++_shared.so"
 
       - name: Upload signed ABI APK
         uses: actions/upload-artifact@v7
         with:
-          name: MPM-Player-0.4.8-${{ matrix.abi }}-signed
+          name: MPM-Player-0.4.9-${{ matrix.abi }}-signed
           path: mpm-app/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
