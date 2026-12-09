@@ -195,7 +195,7 @@ class PlayerActivity : AppCompatActivity() {
         )
         option("ao", "audiotrack")
         option("input-default-bindings", "no")
-        option("osc", "no")
+        // OSC is a Lua script option; this build disables Lua and uses MPM controls.
         option("osd-level", "0")
         option("keep-open", "yes")
         option("save-position-on-quit", "no")
