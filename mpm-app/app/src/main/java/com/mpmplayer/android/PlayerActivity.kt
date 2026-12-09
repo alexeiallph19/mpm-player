@@ -1,18 +1,23 @@
 package com.mpmplayer.android
 
 import android.content.pm.ActivityInfo
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Gravity
 import android.view.View
-import android.util.Log
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import android.app.Dialog
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.mpmplayer.android.engine.MpmEngine
@@ -21,15 +26,18 @@ import java.util.Locale
 
 class PlayerActivity : AppCompatActivity() {
     private lateinit var surface: MpmVideoSurface
-    private lateinit var controls: LinearLayout
+    private lateinit var overlay: FrameLayout
+    private lateinit var header: LinearLayout
+    private lateinit var bottomPanel: LinearLayout
     private lateinit var title: TextView
     private lateinit var position: TextView
     private lateinit var duration: TextView
     private lateinit var seek: SeekBar
-    private lateinit var play: Button
+    private lateinit var play: TextView
     private var initialized = false
     private var seeking = false
     private var resumeApplied = false
+    private var controlsVisible = true
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
 
@@ -64,25 +72,19 @@ class PlayerActivity : AppCompatActivity() {
         requestedOrientation = if (preferences.getBoolean("rotate", true))
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        if (preferences.getBoolean("keep_screen", true)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (preferences.getBoolean("keep_screen", true)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN
-            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
             or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
         try {
             Log.i("MPMPlayer", "Abriendo archivo; esquema=${mediaUri.scheme}, tipo=${contentResolver.getType(mediaUri)}")
             initializeEngine()
             buildPlayerUi()
         } catch (error: Throwable) {
             Log.e("MPMPlayer", "Falló el inicio del reproductor", error)
-            // Object initialization can fail before MpmEngine becomes usable (for
-            // example, if Android cannot load a native .so). In that case Kotlin
-            // throws NoClassDefFoundError on every later access; catch Throwable
-            // here so cleanup never masks the original native loading exception.
             try { MpmEngine.destroy() } catch (cleanup: Throwable) {
                 Log.e("MPMPlayer", "Falló la limpieza del motor tras el error de inicio", cleanup)
             }
@@ -92,27 +94,66 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun buildPlayerUi() {
-        val root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         surface = MpmVideoSurface(this, onRendererError = { code ->
             showPlayerError("No se pudo iniciar el renderizador de video (código $code). Revisa el registro MPMPlayer.")
-        }, onRendererReady = {
-            runOnUiThread { startPlaybackAfterRendererReady() }
-        })
+        }, onRendererReady = { runOnUiThread { startPlaybackAfterRendererReady() } })
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
-        controls = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(9), dp(14), dp(9))
-            setBackgroundColor(0x44000000.toInt())
+
+        overlay = FrameLayout(this)
+        root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xCC080808.toInt(), 0x00000000))
         }
-        title = TextView(this).apply { setTextColor(-1); textSize = 14f; maxLines = 1 }
-        controls.addView(title)
-        val progressRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        position = label("00:00")
-        duration = label("00:00")
+        val back = textButton("‹", 31) { finish() }
+        header.addView(back, LinearLayout.LayoutParams(dp(42), dp(42)))
+        title = TextView(this).apply {
+            setTextColor(0xFFF4F4F4.toInt()); textSize = 14f; maxLines = 1
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(dp(10), 0, dp(8), 0)
+        }
+        header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(textButton("⋮", 25) { showPlayerMenu() }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        overlay.addView(header, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+
+        val center = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply { setColor(0x33000000); cornerRadius = dp(48).toFloat() }
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+        }
+        center.addView(textButton("−10", 15) {
+            MpmEngine.command(arrayOf("seek", "-10", "relative"))
+        }, LinearLayout.LayoutParams(dp(68), dp(58)))
+        play = textButton("Ⅱ", 27) { MpmEngine.command(arrayOf("cycle", "pause")) }
+        center.addView(play, LinearLayout.LayoutParams(dp(72), dp(58)))
+        center.addView(textButton("+10", 15) {
+            MpmEngine.command(arrayOf("seek", "10", "relative"))
+        }, LinearLayout.LayoutParams(dp(68), dp(58)))
+        overlay.addView(center, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+
+        bottomPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(30), dp(18), dp(14))
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(0xF5080808.toInt(), 0x00000000))
+        }
+        val timeline = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        position = timeLabel("00:00")
+        duration = timeLabel("00:00")
         seek = SeekBar(this).apply {
             max = 1
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFFF2F2F2.toInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66FFFFFF)
+            thumbTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) position.text = time(value.toDouble()) }
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (fromUser) position.text = time(value.toDouble())
+                }
                 override fun onStartTrackingTouch(bar: SeekBar?) { seeking = true }
                 override fun onStopTrackingTouch(bar: SeekBar?) {
                     MpmEngine.command(arrayOf("seek", bar?.progress?.toString() ?: "0", "absolute"))
@@ -120,33 +161,28 @@ class PlayerActivity : AppCompatActivity() {
                 }
             })
         }
-        progressRow.addView(position)
-        progressRow.addView(seek, LinearLayout.LayoutParams(0, dp(34), 1f))
-        progressRow.addView(duration)
-        controls.addView(progressRow)
-        val transport = LinearLayout(this).apply { gravity = Gravity.CENTER; weightSum = 3f }
-        transport.addView(button("−10") { MpmEngine.command(arrayOf("seek", "-10", "relative")) },
-            LinearLayout.LayoutParams(0, dp(42), 1f))
-        play = button("Ⅱ") { MpmEngine.command(arrayOf("cycle", "pause")) }
-        transport.addView(play, LinearLayout.LayoutParams(0, dp(42), 1f))
-        transport.addView(button("+10") { MpmEngine.command(arrayOf("seek", "10", "relative")) },
-            LinearLayout.LayoutParams(0, dp(42), 1f))
-        controls.addView(transport)
+        timeline.addView(position)
+        timeline.addView(seek, LinearLayout.LayoutParams(0, dp(34), 1f))
+        timeline.addView(duration)
+        bottomPanel.addView(timeline)
 
-        val tools = LinearLayout(this).apply { gravity = Gravity.CENTER; weightSum = 3f }
-        tools.addView(button("♫  AUDIO") { showTracks("audio") },
-            LinearLayout.LayoutParams(0, dp(36), 1f))
-        tools.addView(button("CC  SUB") { showTracks("sub") },
-            LinearLayout.LayoutParams(0, dp(36), 1f))
-        tools.addView(button("⋮  MENÚ") { showPlayerMenu() },
-            LinearLayout.LayoutParams(0, dp(36), 1f))
-        controls.addView(tools)
-        val lp = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
-        lp.setMargins(dp(12), 0, dp(12), dp(16))
-        root.addView(controls, lp)
-        root.setOnClickListener { controls.visibility = if (controls.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
-        setContentView(root)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        actions.addView(actionButton("♫", "AUDIO") { showTracks("audio") }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        actions.addView(actionButton("CC", "SUBTÍTULOS") { showTracks("sub") }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        actions.addView(actionButton("⋮", "MENÚ") { showPlayerMenu() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        bottomPanel.addView(actions)
+        val bottomLp = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+        overlay.addView(bottomPanel, bottomLp)
+
+        overlay.setOnClickListener { toggleControls() }
+        surface.setOnClickListener { toggleControls() }
         title.text = mediaUri.lastPathSegment?.substringAfterLast('/') ?: "MPM Player"
+        setContentView(root)
+    }
+
+    private fun toggleControls() {
+        controlsVisible = !controlsVisible
+        overlay.visibility = if (controlsVisible) View.VISIBLE else View.GONE
     }
 
     private var playbackStartRequested = false
@@ -169,12 +205,8 @@ class PlayerActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed) return
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
-            AlertDialog.Builder(this)
-                .setTitle("MPM Player")
-                .setMessage(message)
-                .setCancelable(false)
-                .setPositiveButton("Volver a la biblioteca") { _, _ -> finish() }
-                .show()
+            AlertDialog.Builder(this).setTitle("MPM Player").setMessage(message)
+                .setCancelable(false).setPositiveButton("Volver a la biblioteca") { _, _ -> finish() }.show()
         }
     }
 
@@ -182,20 +214,14 @@ class PlayerActivity : AppCompatActivity() {
         MpmEngine.create(applicationContext)
         fun option(name: String, value: String) {
             val result = MpmEngine.setOptionString(name, value)
-            check(result >= 0) {
-                "No se pudo configurar libmpv ($name=$value): $result"
-            }
+            check(result >= 0) { "No se pudo configurar libmpv ($name=$value): $result" }
         }
         option("config", "no")
         option("vo", "libmpv")
         option("opengl-es", "yes")
-        option(
-            "hwdec",
-            if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no"
-        )
+        option("hwdec", if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no")
         option("ao", "audiotrack")
         option("input-default-bindings", "no")
-        // OSC is a Lua script option; this build disables Lua and uses MPM controls.
         option("osd-level", "0")
         option("keep-open", "yes")
         option("save-position-on-quit", "no")
@@ -206,8 +232,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun showTracks(kind: String) {
         if (!initialized) return
         val count = MpmEngine.getPropertyInt("track-list/count") ?: 0
-        val ids = mutableListOf<Int>()
-        val names = mutableListOf<String>()
+        val tracks = mutableListOf<Pair<Int, String>>()
         for (i in 0 until count) {
             if (MpmEngine.getPropertyString("track-list/$i/type") != kind) continue
             val id = MpmEngine.getPropertyInt("track-list/$i/id") ?: continue
@@ -215,57 +240,123 @@ class PlayerActivity : AppCompatActivity() {
             val name = MpmEngine.getPropertyString("track-list/$i/title") ?: ""
             val codec = MpmEngine.getPropertyString("track-list/$i/codec") ?: ""
             val channels = MpmEngine.getPropertyInt("track-list/$i/demux-channel-count")
-            val isDefault = MpmEngine.getPropertyBoolean("track-list/$i/default") == true
-            ids.add(id)
-            val details = listOf("Pista $id", lang, name, codec, channels?.let { "${it}ch" }, if (isDefault) "Predeterminada" else null)
-            names.add(details.filterNotNull().filter { it.isNotBlank() }.joinToString(" · "))
+            val default = MpmEngine.getPropertyBoolean("track-list/$i/default") == true
+            val detail = listOf("Pista $id", lang, name, codec, channels?.let { "${it}ch" })
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            tracks.add(id to if (default) "$detail  •  Predeterminada" else detail)
         }
-        if (kind == "sub") { ids.add(0, -1); names.add(0, "Desactivar subtítulos") }
-        if (names.isEmpty()) { names.add("No hay pistas disponibles"); ids.add(-999) }
-        AlertDialog.Builder(this).setTitle(if (kind == "audio") "Pista de audio" else "Subtítulos")
-            .setItems(names.toTypedArray()) { _, which ->
-                val id = ids[which]
-                if (id == -999) return@setItems
-                MpmEngine.setPropertyInt(if (kind == "audio") "aid" else "sid", id)
-            }.show()
+        if (kind == "sub") tracks.add(0, -1 to "Desactivar subtítulos")
+        showBottomSheet(if (kind == "audio") "Pista de audio" else "Subtítulos") { content ->
+            if (tracks.isEmpty()) content.addView(panelMessage("No hay pistas disponibles"))
+            tracks.forEach { (id, label) ->
+                content.addView(panelRow(label, if (id == -1) "OFF" else "›") {
+                    MpmEngine.setPropertyInt(if (kind == "audio") "aid" else "sid", id)
+                })
+            }
+        }
     }
 
     private fun showPlayerMenu() {
-        val items = arrayOf("Velocidad de reproducción", "Configuración", "Pantalla completa", "Salir")
-        AlertDialog.Builder(this).setItems(items) { _, which ->
-            when (which) {
-                0 -> showPlaybackSpeed()
-                1 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
-                2 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                3 -> finish()
-            }
-        }.show()
+        showBottomSheet("Menú del reproductor") { content ->
+            content.addView(panelRow("Velocidad de reproducción", "1.0×") { showPlaybackSpeed() })
+            content.addView(panelRow("Configuración", "›") {
+                startActivity(android.content.Intent(this, SettingsActivity::class.java))
+            })
+            content.addView(panelRow("Orientación de pantalla", "›") {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            })
+            content.addView(panelRow("Cerrar reproductor", "›") { finish() })
+        }
     }
 
     private fun showPlaybackSpeed() {
         val speeds = doubleArrayOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
-        val labels = speeds.map { "${it}×" }.toTypedArray()
         val current = MpmEngine.getPropertyDouble("speed") ?: 1.0
         val selected = speeds.indices.minByOrNull { kotlin.math.abs(speeds[it] - current) } ?: 2
-        AlertDialog.Builder(this).setTitle("Velocidad")
-            .setSingleChoiceItems(labels, selected) { dialog, which ->
-                MpmEngine.setPropertyDouble("speed", speeds[which])
-                dialog.dismiss()
-            }.setNegativeButton("Cancelar", null).show()
+        showBottomSheet("Velocidad") { content ->
+            speeds.forEachIndexed { index, speed ->
+                val label = String.format(Locale.US, "%.2f×", speed).removeSuffix("0").removeSuffix(".")
+                content.addView(panelRow(label, if (index == selected) "✓" else "") {
+                    MpmEngine.setPropertyDouble("speed", speed)
+                })
+            }
+        }
     }
 
-    private fun label(value: String) = TextView(this).apply { text = value; setTextColor(-1); textSize = 11f; setPadding(dp(5), 0, dp(5), 0) }
-    private fun button(text: String, action: () -> Unit) = Button(this).apply {
-        this.text = text
-        textSize = if (text == "Ⅱ" || text == "▶") 21f else 10f
-        isAllCaps = false
-        setTextColor(0xFFF4F4F4.toInt())
-        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        minHeight = 0
-        minimumHeight = 0
-        setPadding(dp(7), 0, dp(7), 0)
+    private fun showBottomSheet(titleText: String, build: (LinearLayout) -> Unit) {
+        val dialog = Dialog(this)
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(22))
+            background = GradientDrawable().apply {
+                setColor(0xFF171717.toInt())
+                cornerRadii = floatArrayOf(dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), 0f, 0f, 0f, 0f)
+            }
+        }
+        val grabber = View(this).apply {
+            background = GradientDrawable().apply { setColor(0xFF777777.toInt()); cornerRadius = dp(3).toFloat() }
+        }
+        sheet.addView(grabber, LinearLayout.LayoutParams(dp(38), dp(4)).apply { gravity = Gravity.CENTER; bottomMargin = dp(16) })
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        heading.addView(TextView(this).apply {
+            text = titleText; textSize = 18f; setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(textButton("×", 25) { dialog.dismiss() }, LinearLayout.LayoutParams(dp(40), dp(40)))
+        sheet.addView(heading)
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, 0) }
+        sheet.addView(body)
+        build(body)
+        dialog.setContentView(sheet)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.58f)
+        }
+        dialog.show()
+        dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun panelRow(label: String, trailing: String, action: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(4), dp(14), dp(4), dp(14))
+        isClickable = true; isFocusable = true
+        addView(TextView(this@PlayerActivity).apply { text = label; textSize = 14f; setTextColor(0xFFF0F0F0.toInt()) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        addView(TextView(this@PlayerActivity).apply { text = trailing; textSize = 13f; setTextColor(0xFFAAAAAA.toInt()) })
+        setOnClickListener { action() }
+        val divider = View(this@PlayerActivity).apply { setBackgroundColor(0xFF303030.toInt()) }
+        addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+    }
+
+    private fun panelMessage(value: String) = TextView(this).apply {
+        text = value; textSize = 13f; setTextColor(0xFFAAAAAA.toInt()); setPadding(dp(4), dp(18), dp(4), dp(18))
+    }
+
+    private fun actionButton(symbol: String, label: String, action: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isClickable = true; isFocusable = true
+        addView(TextView(this@PlayerActivity).apply { text = symbol; textSize = 19f; gravity = Gravity.CENTER; setTextColor(Color.WHITE) })
+        addView(TextView(this@PlayerActivity).apply {
+            text = label; textSize = 9f; letterSpacing = 0.08f; gravity = Gravity.CENTER
+            setTextColor(0xFFBDBDBD.toInt())
+        })
         setOnClickListener { action() }
     }
+
+    private fun textButton(value: String, size: Float, action: () -> Unit) = TextView(this).apply {
+        text = value; textSize = size; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+        isClickable = true; isFocusable = true
+        setOnClickListener { action() }
+    }
+
+    private fun timeLabel(value: String) = TextView(this).apply {
+        text = value; setTextColor(0xFFE5E5E5.toInt()); textSize = 11f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setPadding(dp(3), 0, dp(3), 0)
+    }
+
     private fun time(seconds: Double): String {
         val total = seconds.toInt().coerceAtLeast(0)
         return String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
@@ -278,7 +369,6 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        // Release the libmpv OpenGL context while GLSurfaceView still owns its EGL thread.
         if (::surface.isInitialized) {
             rendererReleaseConfirmed = surface.releaseRendererBeforePause()
             surface.onPause()
@@ -294,22 +384,12 @@ class PlayerActivity : AppCompatActivity() {
                 if (prefs.getBoolean("resume", true)) {
                     val current = MpmEngine.getPropertyDouble("time-pos") ?: 0.0
                     if (current > 0.0) prefs.edit().putFloat("resume:${mediaUri}", current.toFloat()).apply()
-                } else {
-                    prefs.edit().remove("resume:${mediaUri}").apply()
-                }
+                } else prefs.edit().remove("resume:${mediaUri}").apply()
             } catch (_: Exception) {}
             if (rendererReleaseConfirmed) {
-                try {
-                    MpmEngine.destroy()
-                    initialized = false
-                } catch (error: Exception) {
-                    // Do not force-free native GL state from the UI thread if GL cleanup failed.
-                    Log.e("MPMPlayer", "No se destruyó libmpv porque la liberación del renderizador no fue segura", error)
-                }
-            } else {
-                // A timed-out GL handoff is safer as a process-lifetime leak than a native use-after-free.
-                Log.e("MPMPlayer", "Se conserva el motor nativo: no se confirmó la liberación en el hilo GL")
-            }
+                try { MpmEngine.destroy(); initialized = false }
+                catch (error: Exception) { Log.e("MPMPlayer", "No se destruyó libmpv porque la liberación del renderizador no fue segura", error) }
+            } else Log.e("MPMPlayer", "Se conserva el motor nativo: no se confirmó la liberación en el hilo GL")
         }
         super.onDestroy()
     }
