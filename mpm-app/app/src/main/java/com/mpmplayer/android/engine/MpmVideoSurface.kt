@@ -127,9 +127,13 @@ class MpmVideoSurface @JvmOverloads constructor(
     }
 
     override fun onResume() {
-        // Do not initialize here. With EGL preservation disabled, onSurfaceCreated
-        // will run on the GL thread and create exactly one matching render context.
-        super.onResume()
+        // Clear the paused gate BEFORE waking GLSurfaceView. Its GL thread may call
+        // onSurfaceCreated immediately from super.onResume(); setting this afterwards
+        // creates a race where renderer initialization is skipped and the video stays black.
         paused.set(false)
+        super.onResume()
+        // Ensure a fresh frame is requested after the EGL surface/context is restored.
+        runCatching { requestRender() }
+        Log.i("MPMPlayer", "GLSurfaceView reanudada; esperando/restaurando contexto EGL")
     }
 }
