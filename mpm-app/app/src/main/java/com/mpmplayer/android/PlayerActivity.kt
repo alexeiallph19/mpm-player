@@ -38,6 +38,7 @@ class PlayerActivity : AppCompatActivity() {
     private var seeking = false
     private var resumeApplied = false
     private var controlsVisible = true
+    private var activePanel: Dialog? = null
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
 
@@ -285,6 +286,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showBottomSheet(titleText: String, build: (LinearLayout) -> Unit) {
         val dialog = Dialog(this)
+        activePanel = dialog
         val sheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(10), dp(20), dp(22))
@@ -326,9 +328,7 @@ class PlayerActivity : AppCompatActivity() {
         addView(TextView(this@PlayerActivity).apply { text = label; textSize = 14f; setTextColor(0xFFF0F0F0.toInt()) },
             LinearLayout.LayoutParams(0, -2, 1f))
         addView(TextView(this@PlayerActivity).apply { text = trailing; textSize = 13f; setTextColor(0xFFAAAAAA.toInt()) })
-        setOnClickListener { action() }
-        val divider = View(this@PlayerActivity).apply { setBackgroundColor(0xFF303030.toInt()) }
-        addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+        setOnClickListener { activePanel?.dismiss(); activePanel = null; action() }
     }
 
     private fun panelMessage(value: String) = TextView(this).apply {
