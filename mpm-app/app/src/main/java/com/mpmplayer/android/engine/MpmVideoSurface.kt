@@ -31,8 +31,9 @@ class MpmVideoSurface @JvmOverloads constructor(
 
     init {
         setEGLContextClientVersion(2)
-        // Force a fresh EGL context on resume so onSurfaceCreated owns renderer setup.
-        preserveEGLContextOnPause = false
+        // Settings is a separate Activity. Keep the EGL context alive so libmpv's
+        // mpv_render_context remains attached to the same current GL context.
+        preserveEGLContextOnPause = true
         MpmEngine.setRenderTarget(this)
         setRenderer(this)
         renderMode = RENDERMODE_WHEN_DIRTY
