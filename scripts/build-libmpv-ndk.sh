@@ -53,8 +53,10 @@ needs_exe_wrapper = true
 [built-in options]
 c_args = ['-fPIC']
 cpp_args = ['-fPIC']
-c_link_args = ['-Wl,-z,max-page-size=16384']
-cpp_link_args = ['-Wl,-z,max-page-size=16384']
+# mpv is mostly C, but its shared library must carry the NDK unwinder
+# dependency explicitly so Android can resolve __gxx_personality_v0.
+c_link_args = ['-Wl,-z,max-page-size=16384', '-Wl,--no-as-needed', '-lunwind']
+cpp_link_args = ['-Wl,-z,max-page-size=16384', '-Wl,--no-as-needed', '-lunwind']
 EOF
 
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
