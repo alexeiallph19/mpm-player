@@ -292,7 +292,7 @@ class PlayerActivity : AppCompatActivity() {
             setPadding(dp(20), dp(10), dp(20), dp(22))
             background = GradientDrawable().apply {
                 setColor(0xFF171717.toInt())
-                cornerRadii = floatArrayOf(dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), 0f, 0f, 0f, 0f)
+                setCornerRadii(floatArrayOf(dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), dp(18).toFloat(), 0f, 0f, 0f, 0f))
             }
         }
         val grabber = View(this).apply {
