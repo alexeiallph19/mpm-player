@@ -131,22 +131,25 @@ class MpmVideoSurface @JvmOverloads constructor(
         return released
     }
 
+    /**
+     * Keep the libmpv render context alive while another Activity (such as Settings)
+     * is shown. EGL preservation keeps that context bound to the same GL context.
+     * Release it only when the player Activity is actually finishing.
+     */
+    fun pauseSurface(releaseNativeRenderer: Boolean): Boolean {
+        paused.set(true)
+        val released = if (releaseNativeRenderer) releaseRendererBeforePause() else true
+        super.onPause()
+        return released
+    }
+
     override fun onResume() {
-        // Clear the paused gate BEFORE waking GLSurfaceView. Its GL thread may call
-        // onSurfaceCreated immediately from super.onResume(); setting this afterwards
-        // creates a race where renderer initialization is skipped and the video stays black.
+        // The EGL context and libmpv render context are intentionally retained while
+        // Settings is in front. Resume the existing renderer instead of destroying
+        // and recreating it on every Activity transition.
         paused.set(false)
         super.onResume()
-        // Do not rely exclusively on onSurfaceCreated: when EGL is preserved Android
-        // may resume the old surface without dispatching that callback.
-        runCatching {
-            queueEvent {
-                if (!rendererReady.get() && !paused.get()) {
-                    initializeRendererOnGlThread(surfaceEpoch.get())
-                }
-                requestRender()
-            }
-        }
-        Log.i("MPMPlayer", "GLSurfaceView reanudada; restaurando renderizador libmpv")
+        runCatching { requestRender() }
+        Log.i("MPMPlayer", "GLSurfaceView reanudada; libmpv renderer ready=" + rendererReady.get())
     }
 }
