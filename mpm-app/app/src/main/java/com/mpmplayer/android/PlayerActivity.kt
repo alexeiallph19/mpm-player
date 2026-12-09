@@ -278,10 +278,11 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        // Release the libmpv OpenGL context while GLSurfaceView still owns its EGL thread.
+        // Settings is a separate Activity. Keep the EGL/libmpv renderer alive across
+        // that transition; tearing it down here was leaving audio running over a black
+        // surface on devices that do not recreate the GL context reliably.
         if (::surface.isInitialized) {
-            rendererReleaseConfirmed = surface.releaseRendererBeforePause()
-            surface.onPause()
+            rendererReleaseConfirmed = surface.pauseSurface(isFinishing)
         }
         super.onPause()
     }
