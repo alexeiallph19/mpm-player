@@ -116,8 +116,8 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
           echo "$BADGING" | grep -F "package: name='com.mpmplayer.android'"
-          echo "$BADGING" | grep -F "versionCode='84'"
-          echo "$BADGING" | grep -F "versionName='0.5.8'"
+          echo "$BADGING" | grep -F "versionCode='85'"
+          echo "$BADGING" | grep -F "versionName='0.5.9'"
           unzip -l "$APK" | grep -F "lib/${{ matrix.abi }}/libmpv.so"
           unzip -l "$APK" | grep -F "lib/${{ matrix.abi }}/libc++_shared.so"
 
