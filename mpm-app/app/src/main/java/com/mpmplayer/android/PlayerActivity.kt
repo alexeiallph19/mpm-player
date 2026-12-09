@@ -323,7 +323,7 @@ class PlayerActivity : AppCompatActivity() {
             val codec = MpmEngine.getPropertyString("track-list/$i/codec") ?: ""
             val channels = MpmEngine.getPropertyInt("track-list/$i/demux-channel-count")
             val details = listOf(lang.uppercase(Locale.ROOT), name, codec, channels?.let { it.toString() + " canales" })
-                .filter { it.isNotBlank() }
+                .filterNotNull().filter { it.isNotBlank() }
             val primary = details.firstOrNull() ?: ("Pista " + id)
             val kindName = if (isAudio) "audio" else "subtítulos"
             val secondary = details.drop(1).joinToString(" · ").ifBlank { "Pista de " + kindName }
