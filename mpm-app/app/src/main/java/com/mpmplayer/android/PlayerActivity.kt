@@ -353,6 +353,7 @@ class PlayerActivity : AppCompatActivity() {
             setPadding(0, dp(5), 0, dp(14))
         })
 
+        lateinit var dialog: AlertDialog
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         if (tracks.isEmpty()) {
             list.addView(TextView(this).apply {
@@ -420,7 +421,7 @@ class PlayerActivity : AppCompatActivity() {
             setPadding(0, dp(14), 0, dp(4))
             setOnClickListener { dialog.dismiss() }
         })
-        val dialog = AlertDialog.Builder(this).create()
+        dialog = AlertDialog.Builder(this).create()
         dialog.setView(shell)
         dialog.show()
         dialog.window?.apply {
