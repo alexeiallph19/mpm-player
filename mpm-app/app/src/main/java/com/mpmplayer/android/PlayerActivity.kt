@@ -243,7 +243,7 @@ class PlayerActivity : AppCompatActivity() {
             val channels = MpmEngine.getPropertyInt("track-list/$i/demux-channel-count")
             val default = MpmEngine.getPropertyBoolean("track-list/$i/default") == true
             val detail = listOf("Pista $id", lang, name, codec, channels?.let { "${it}ch" })
-                .filter { it.isNotBlank() }.joinToString(" · ")
+                .filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
             tracks.add(id to if (default) "$detail  •  Predeterminada" else detail)
         }
         if (kind == "sub") tracks.add(0, -1 to "Desactivar subtítulos")
@@ -345,8 +345,8 @@ class PlayerActivity : AppCompatActivity() {
         setOnClickListener { action() }
     }
 
-    private fun textButton(value: String, size: Float, action: () -> Unit) = TextView(this).apply {
-        text = value; textSize = size; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+    private fun textButton(value: String, size: Int, action: () -> Unit) = TextView(this).apply {
+        text = value; textSize = size.toFloat(); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
         isClickable = true; isFocusable = true
         setOnClickListener { action() }
     }
