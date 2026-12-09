@@ -79,8 +79,12 @@ class PlayerActivity : AppCompatActivity() {
             buildPlayerUi()
         } catch (error: Throwable) {
             Log.e("MPMPlayer", "Falló el inicio del reproductor", error)
-            try { MpmEngine.destroy() } catch (cleanup: Exception) {
-                Log.e("MPMPlayer", "Falló la limpieza del motor", cleanup)
+            // Object initialization can fail before MpmEngine becomes usable (for
+            // example, if Android cannot load a native .so). In that case Kotlin
+            // throws NoClassDefFoundError on every later access; catch Throwable
+            // here so cleanup never masks the original native loading exception.
+            try { MpmEngine.destroy() } catch (cleanup: Throwable) {
+                Log.e("MPMPlayer", "Falló la limpieza del motor tras el error de inicio", cleanup)
             }
             initialized = false
             showPlayerError("No se pudo iniciar el video. Detalle: ${error.message ?: error.javaClass.simpleName}")
