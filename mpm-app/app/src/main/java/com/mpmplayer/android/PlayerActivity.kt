@@ -33,6 +33,8 @@ class PlayerActivity : AppCompatActivity() {
     private var initialized = false
     private var seeking = false
     private var resumeApplied = false
+    private var trackPreferencesRestored = false
+    private var trackRestoreAttempts = 0
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
 
@@ -51,6 +53,7 @@ class PlayerActivity : AppCompatActivity() {
                         }
                     }
                 }
+                restoreTrackPreferencesIfReady()
                 position.text = time(pos)
                 duration.text = time(dur)
                 seek.max = dur.toInt().coerceAtLeast(1)
@@ -318,38 +321,83 @@ class PlayerActivity : AppCompatActivity() {
         initialized = true
     }
 
+    private data class PlayerTrack(val id: Int, val title: String, val detail: String, val signature: String, val selected: Boolean)
+
+    private fun mediaTrackKey(type: String) = "track:${mediaUri}:$type"
+
+    private fun readTracks(type: String): List<PlayerTrack> {
+        val result = mutableListOf<PlayerTrack>()
+        val count = MpmEngine.getPropertyInt("track-list/count") ?: 0
+        for (index in 0 until count) {
+            if (MpmEngine.getPropertyString("track-list/$index/type") != type) continue
+            val id = MpmEngine.getPropertyInt("track-list/$index/id") ?: continue
+            val lang = MpmEngine.getPropertyString("track-list/$index/lang").orEmpty()
+            val title = MpmEngine.getPropertyString("track-list/$index/title").orEmpty()
+            val codec = MpmEngine.getPropertyString("track-list/$index/codec").orEmpty()
+            val channels = MpmEngine.getPropertyInt("track-list/$index/demux-channel-count")
+            val signature = listOf(lang.trim().lowercase(Locale.ROOT), title.trim().lowercase(Locale.ROOT),
+                codec.trim().lowercase(Locale.ROOT)).joinToString("|")
+            val label = title.ifBlank { lang.ifBlank { (if (type == "audio") "Audio " else "Subtítulo ") + id } }
+            val detail = listOf(lang.uppercase(Locale.ROOT), codec.uppercase(Locale.ROOT),
+                channels?.let { "$it canales" }).filterNotNull().filter { it.isNotBlank() }.joinToString("  ·  ")
+            val selected = MpmEngine.getPropertyBoolean("track-list/$index/selected") == true
+            result.add(PlayerTrack(id, label, detail, signature, selected))
+        }
+        return result
+    }
+
+    private fun restoreTrackPreferencesIfReady() {
+        if (trackPreferencesRestored || !initialized) return
+        trackRestoreAttempts++
+        if (readTracks("audio").isEmpty()) {
+            if (trackRestoreAttempts > 40) trackPreferencesRestored = true
+            return
+        }
+        val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        for (type in listOf("audio", "sub")) {
+            val saved = prefs.getString(mediaTrackKey(type), null) ?: continue
+            if (type == "sub" && saved == "__off__") {
+                MpmEngine.setPropertyInt("sid", -1)
+                continue
+            }
+            val available = readTracks(type)
+            val match = available.firstOrNull { it.signature == saved }
+                ?: available.firstOrNull { it.id.toString() == prefs.getString(mediaTrackKey(type) + ":id", null) }
+            if (match != null) MpmEngine.setPropertyInt(if (type == "audio") "aid" else "sid", match.id)
+        }
+        val delay = prefs.getFloat("subtitle-delay:${mediaUri}", Float.NaN)
+        val scale = prefs.getFloat("subtitle-scale:${mediaUri}", Float.NaN)
+        val position = prefs.getInt("subtitle-position:${mediaUri}", -1)
+        if (!delay.isNaN()) MpmEngine.setPropertyDouble("sub-delay", delay.toDouble())
+        if (!scale.isNaN()) MpmEngine.setPropertyDouble("sub-scale", scale.toDouble())
+        if (position >= 0) MpmEngine.setPropertyInt("sub-pos", position)
+        trackPreferencesRestored = true
+    }
+
+    private fun saveTrackPreference(type: String, id: Int) {
+        val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        if (type == "sub" && id < 0) {
+            prefs.edit().putString(mediaTrackKey(type), "__off__").apply()
+            return
+        }
+        val track = readTracks(type).firstOrNull { it.id == id } ?: return
+        prefs.edit().putString(mediaTrackKey(type), track.signature)
+            .putString(mediaTrackKey(type) + ":id", id.toString()).apply()
+    }
+
     private fun showTracks(kind: String) {
         if (!initialized || !::playerRoot.isInitialized) return
         closeTrackOverlay()
         val audio = kind == "audio"
-        val count = MpmEngine.getPropertyInt("track-list/count") ?: 0
-        val current = MpmEngine.getPropertyInt(if (audio) "aid" else "sid") ?: -1
-        data class Track(val id: Int, val title: String, val detail: String)
-        val tracks = mutableListOf<Track>()
-        if (!audio) tracks.add(Track(-1, "Desactivar subtítulos", ""))
-        for (i in 0 until count) {
-            if (MpmEngine.getPropertyString("track-list/$i/type") != kind) continue
-            val id = MpmEngine.getPropertyInt("track-list/$i/id") ?: continue
-            val lang = MpmEngine.getPropertyString("track-list/$i/lang").orEmpty()
-            val name = MpmEngine.getPropertyString("track-list/$i/title").orEmpty()
-            val codec = MpmEngine.getPropertyString("track-list/$i/codec").orEmpty()
-            val channels = MpmEngine.getPropertyInt("track-list/$i/demux-channel-count")
-            val titleText = name.ifBlank { lang.ifBlank { (if (audio) "Audio " else "Subtítulo ") + id } }
-            val detail = listOf(lang.uppercase(Locale.ROOT), codec.uppercase(Locale.ROOT), channels?.let { "$it canales" })
-                .filterNotNull().filter { it.isNotBlank() }.joinToString("  ·  ")
-            tracks.add(Track(id, titleText, detail))
-        }
+        val tracks = readTracks(kind)
         val overlay = FrameLayout(this).apply {
             setBackgroundColor(0x99000000.toInt())
             setOnClickListener { closeTrackOverlay() }
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(20), dp(22), dp(16))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xF20D0D0D.toInt()); cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), 0x55FFFFFF.toInt())
-            }
+            setPadding(dp(22), dp(18), dp(22), dp(12))
+            setBackgroundColor(0xF20A0A0A.toInt())
             isClickable = true
             setOnClickListener { }
         }
@@ -357,13 +405,13 @@ class PlayerActivity : AppCompatActivity() {
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         heading.addView(TextView(this).apply {
             text = if (audio) "AUDIO" else "SUBTÍTULOS"
-            textSize = 17f; letterSpacing = 0.12f
+            textSize = 17f; letterSpacing = 0.16f
             typeface = android.graphics.Typeface.create("sans-serif-medium", 0)
             setTextColor(0xFFFFFFFF.toInt())
         })
         heading.addView(TextView(this).apply {
-            text = if (audio) "Selecciona una pista" else "Pistas y presentación"
-            textSize = 11f; setTextColor(0xFF929292.toInt()); setPadding(0, dp(3), 0, 0)
+            text = if (audio) "Pistas disponibles" else "Pistas · sincronización · apariencia"
+            textSize = 10f; setTextColor(0xFF969696.toInt()); setPadding(0, dp(3), 0, 0)
         })
         header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(TextView(this).apply {
@@ -372,100 +420,139 @@ class PlayerActivity : AppCompatActivity() {
             setOnClickListener { closeTrackOverlay() }
         })
         panel.addView(header)
-        panel.addView(View(this).apply { setBackgroundColor(0xFF333333.toInt()) },
-            LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(15); bottomMargin = dp(7) })
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        tracks.forEach { track ->
-            val selected = track.id == current || (!audio && track.id == -1 && current <= 0)
+        panel.addView(View(this).apply { setBackgroundColor(0xFF3A3A3A.toInt()) },
+            LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(14); bottomMargin = dp(4) })
+
+        // Track list and ALL subtitle controls share one scroll container.
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun section(text: String) {
+            body.addView(TextView(this).apply {
+                this.text = text; textSize = 9f; letterSpacing = 0.15f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(0xFF969696.toInt()); setPadding(0, dp(16), 0, dp(7))
+            })
+        }
+        fun addTrackRow(track: PlayerTrack) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(3), dp(12), dp(3), dp(12)); isClickable = true; isFocusable = true
+                setPadding(dp(2), dp(12), dp(3), dp(12)); isClickable = true; isFocusable = true
                 background = android.graphics.drawable.RippleDrawable(
                     android.content.res.ColorStateList.valueOf(0x22FFFFFF), null, null)
             }
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(TextView(this).apply {
-                text = track.title; textSize = 14f; maxLines = 1
+                text = track.title; textSize = 13f; maxLines = 2
                 typeface = android.graphics.Typeface.create("sans-serif",
-                    if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-                setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFFE0E0E0.toInt())
+                    if (track.selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                setTextColor(if (track.selected) 0xFFFFFFFF.toInt() else 0xFFE0E0E0.toInt())
             })
             if (track.detail.isNotBlank()) labels.addView(TextView(this).apply {
-                text = track.detail; textSize = 10f; setTextColor(0xFF929292.toInt())
-                setPadding(0, dp(4), 0, 0)
+                text = track.detail; textSize = 9f; setTextColor(0xFF929292.toInt())
+                setPadding(0, dp(3), 0, 0)
             })
             row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(TextView(this).apply {
-                text = if (selected) "✓" else ""; textSize = 17f
-                setTextColor(0xFFFFFFFF.toInt()); setPadding(dp(12), 0, dp(4), 0)
+                text = if (track.selected) "●" else "○"; textSize = 13f
+                setTextColor(if (track.selected) -1 else 0xFF777777.toInt())
+                setPadding(dp(10), 0, dp(3), 0)
             })
             row.setOnClickListener {
                 MpmEngine.setPropertyInt(if (audio) "aid" else "sid", track.id)
+                saveTrackPreference(kind, track.id)
                 closeTrackOverlay()
             }
-            list.addView(row)
-            list.addView(View(this).apply { setBackgroundColor(0xFF292929.toInt()) },
+            body.addView(row)
+            body.addView(View(this).apply { setBackgroundColor(0xFF292929.toInt()) },
                 LinearLayout.LayoutParams(-1, dp(1)))
         }
-        if (tracks.isEmpty()) list.addView(TextView(this).apply {
-            text = "No hay pistas disponibles"; textSize = 12f
-            setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(18), 0, dp(18))
-        })
-        val scroll = android.widget.ScrollView(this).apply {
-            overScrollMode = View.OVER_SCROLL_NEVER
-            addView(list)
-        }
-        panel.addView(scroll, LinearLayout.LayoutParams(-1, dp(190)))
+        section(if (audio) "PISTAS DE AUDIO" else "PISTAS DISPONIBLES")
         if (!audio) {
-            panel.addView(TextView(this).apply {
-                text = "AJUSTES DE SUBTÍTULOS"; textSize = 10f; letterSpacing = 0.12f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setTextColor(0xFFB5B5B5.toInt()); setPadding(0, dp(14), 0, dp(5))
-            })
-            fun adjustment(name: String, value: String, key: String, step: Double, min: Double, max: Double) {
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                row.addView(TextView(this).apply {
-                    text = name; textSize = 12f; setTextColor(0xFFE0E0E0.toInt())
-                }, LinearLayout.LayoutParams(0, dp(38), 1f))
-                val currentValue = TextView(this).apply {
-                    text = value; textSize = 11f; gravity = Gravity.CENTER
-                    setTextColor(0xFFBDBDBD.toInt()); minWidth = dp(55)
+            val disabled = MpmEngine.getPropertyInt("sid") == -1
+            addTrackRow(PlayerTrack(-1, "Desactivar subtítulos", "No mostrar ninguna pista", "__off__", disabled))
+        }
+        if (tracks.isEmpty()) body.addView(TextView(this).apply {
+            text = "No hay pistas de ${if (audio) "audio" else "subtítulos"} integradas en este archivo."
+            textSize = 11f; setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(12), 0, dp(12))
+        })
+        tracks.forEach { addTrackRow(it) }
+
+        if (!audio) {
+            val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+            section("SINCRONIZACIÓN")
+            fun adjustment(title: String, key: String, step: Double, min: Double, max: Double,
+                           suffix: String, multiplier: Double, initial: Double) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(4))
                 }
                 row.addView(TextView(this).apply {
-                    text = "−"; textSize = 21f; gravity = Gravity.CENTER
-                    setTextColor(-1); setPadding(dp(10), 0, dp(10), 0)
-                    setOnClickListener {
-                        val next = ((MpmEngine.getPropertyDouble(key) ?: 0.0) - step).coerceIn(min, max)
-                        MpmEngine.setPropertyDouble(key, next); currentValue.text = String.format(Locale.US, if (key == "sub-delay") "%.1f s" else "%.0f%%", if (key == "sub-delay") next else next * 100)
+                    text = title; textSize = 12f; setTextColor(0xFFE0E0E0.toInt())
+                }, LinearLayout.LayoutParams(0, dp(40), 1f))
+                val value = TextView(this).apply {
+                    text = String.format(Locale.US, if (suffix == " s") "%.1f%s" else "%.0f%s", initial * multiplier, suffix)
+                    textSize = 11f; gravity = Gravity.CENTER; minWidth = dp(65); setTextColor(-1)
+                }
+                fun change(direction: Int) {
+                    val next = ((MpmEngine.getPropertyDouble(key) ?: initial) + step * direction).coerceIn(min, max)
+                    MpmEngine.setPropertyDouble(key, next)
+                    value.text = String.format(Locale.US, if (suffix == " s") "%.1f%s" else "%.0f%s", next * multiplier, suffix)
+                    when (key) {
+                        "sub-delay" -> prefs.edit().putFloat("subtitle-delay:${mediaUri}", next.toFloat()).apply()
+                        "sub-scale" -> prefs.edit().putFloat("subtitle-scale:${mediaUri}", next.toFloat()).apply()
                     }
-                })
-                row.addView(currentValue)
+                }
                 row.addView(TextView(this).apply {
-                    text = "+"; textSize = 21f; gravity = Gravity.CENTER
-                    setTextColor(-1); setPadding(dp(10), 0, dp(3), 0)
-                    setOnClickListener {
-                        val next = ((MpmEngine.getPropertyDouble(key) ?: 0.0) + step).coerceIn(min, max)
-                        MpmEngine.setPropertyDouble(key, next); currentValue.text = String.format(Locale.US, if (key == "sub-delay") "%.1f s" else "%.0f%%", if (key == "sub-delay") next else next * 100)
-                    }
+                    text = "−"; textSize = 21f; gravity = Gravity.CENTER; setTextColor(-1)
+                    setPadding(dp(12), 0, dp(12), 0); setOnClickListener { change(-1) }
                 })
-                panel.addView(row)
+                row.addView(value)
+                row.addView(TextView(this).apply {
+                    text = "+"; textSize = 21f; gravity = Gravity.CENTER; setTextColor(-1)
+                    setPadding(dp(12), 0, dp(3), 0); setOnClickListener { change(1) }
+                })
+                body.addView(row)
             }
-            val delay = MpmEngine.getPropertyDouble("sub-delay") ?: 0.0
-            val scale = MpmEngine.getPropertyDouble("sub-scale") ?: 1.0
-            adjustment("Sincronización", String.format(Locale.US, "%.1f s", delay), "sub-delay", 0.1, -10.0, 10.0)
-            adjustment("Tamaño", String.format(Locale.US, "%.0f%%", scale * 100), "sub-scale", 0.05, 0.5, 2.0)
-            panel.addView(TextView(this).apply {
-                text = "Estilos ASS/SSA originales ACTIVOS"
-                textSize = 11f; setTextColor(0xFFE0E0E0.toInt()); setPadding(0, dp(8), 0, dp(2))
+            adjustment("Retraso / adelanto", "sub-delay", 0.1, -10.0, 10.0, " s", 1.0,
+                MpmEngine.getPropertyDouble("sub-delay") ?: 0.0)
+            section("APARIENCIA")
+            adjustment("Tamaño del subtítulo", "sub-scale", 0.05, 0.5, 2.0, "%", 100.0,
+                MpmEngine.getPropertyDouble("sub-scale") ?: 1.0)
+            val posRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(4), 0, dp(4))
+            }
+            posRow.addView(TextView(this).apply {
+                text = "Posición vertical"; textSize = 12f; setTextColor(0xFFE0E0E0.toInt())
+            }, LinearLayout.LayoutParams(0, dp(40), 1f))
+            val posValue = TextView(this).apply {
+                text = "${MpmEngine.getPropertyInt("sub-pos") ?: 100}%"
+                textSize = 11f; gravity = Gravity.CENTER; minWidth = dp(65); setTextColor(-1)
+            }
+            fun changePosition(direction: Int) {
+                val next = ((MpmEngine.getPropertyInt("sub-pos") ?: 100) + direction * 2).coerceIn(0, 100)
+                MpmEngine.setPropertyInt("sub-pos", next)
+                prefs.edit().putInt("subtitle-position:${mediaUri}", next).apply()
+                posValue.text = "$next%"
+            }
+            posRow.addView(TextView(this).apply {
+                text = "−"; textSize = 21f; gravity = Gravity.CENTER; setTextColor(-1)
+                setPadding(dp(12), 0, dp(12), 0); setOnClickListener { changePosition(-1) }
             })
-            panel.addView(TextView(this).apply {
-                text = "Conserva fuentes, colores, contornos, carteles, karaoke y posiciones del anime."
-                textSize = 10f; setTextColor(0xFF929292.toInt())
+            posRow.addView(posValue)
+            posRow.addView(TextView(this).apply {
+                text = "+"; textSize = 21f; gravity = Gravity.CENTER; setTextColor(-1)
+                setPadding(dp(12), 0, dp(3), 0); setOnClickListener { changePosition(1) }
             })
-            panel.addView(TextView(this).apply {
-                text = "＋  CARGAR SUBTÍTULOS EXTERNOS"
-                textSize = 11f; letterSpacing = 0.06f; setTextColor(-1)
-                setPadding(0, dp(15), 0, dp(5))
+            body.addView(posRow)
+            body.addView(TextView(this).apply {
+                text = "ASS/SSA conserva las fuentes, colores, contornos, carteles, karaoke y posiciones del anime. El tamaño general puede alterar su escala."
+                textSize = 10f; setLineSpacing(dp(3).toFloat(), 1f)
+                setTextColor(0xFF929292.toInt()); setPadding(0, dp(8), 0, dp(8))
+            })
+            body.addView(TextView(this).apply {
+                text = "＋  CARGAR ARCHIVO DE SUBTÍTULOS"
+                textSize = 11f; letterSpacing = 0.05f; setTextColor(-1)
+                setPadding(0, dp(15), 0, dp(15)); isClickable = true; isFocusable = true
                 setOnClickListener {
                     closeTrackOverlay()
                     val pick = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -474,17 +561,40 @@ class PlayerActivity : AppCompatActivity() {
                     startActivityForResult(pick, REQUEST_EXTERNAL_SUBTITLE)
                 }
             })
+            body.addView(TextView(this).apply {
+                text = "RESTABLECER AJUSTES DE SUBTÍTULOS"
+                textSize = 10f; letterSpacing = 0.06f; setTextColor(0xFFBDBDBD.toInt())
+                setPadding(0, dp(10), 0, dp(14))
+                setOnClickListener {
+                    MpmEngine.setPropertyDouble("sub-delay", 0.0)
+                    MpmEngine.setPropertyDouble("sub-scale", 1.0)
+                    MpmEngine.setPropertyInt("sub-pos", 100)
+                    prefs.edit().remove("subtitle-delay:${mediaUri}")
+                        .remove("subtitle-scale:${mediaUri}")
+                        .remove("subtitle-position:${mediaUri}").apply()
+                    closeTrackOverlay(); showTracks("sub")
+                }
+            })
         }
-        panel.addView(TextView(this).apply {
-            text = "CERRAR"; textSize = 10f; letterSpacing = 0.14f
-            gravity = Gravity.CENTER; setTextColor(0xFFAAAAAA.toInt())
-            setPadding(0, dp(14), 0, dp(2)); setOnClickListener { closeTrackOverlay() }
-        })
+
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = false; overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = true
+            addView(body, android.widget.ScrollView.LayoutParams(-1, -2))
+        }
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val params = FrameLayout.LayoutParams(if (landscape) dp(390) else -1, -2,
+        val screenHeight = resources.displayMetrics.heightPixels
+        val scrollHeight = (screenHeight * (if (landscape) 0.66f else 0.58f)).toInt()
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, scrollHeight.coerceAtLeast(dp(150))))
+        panel.addView(TextView(this).apply {
+            text = "CERRAR"; textSize = 10f; letterSpacing = 0.16f; gravity = Gravity.CENTER
+            setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(12), 0, dp(3))
+            setOnClickListener { closeTrackOverlay() }
+        })
+        val params = FrameLayout.LayoutParams(if (landscape) dp(410) else -1, -2,
             if (landscape) Gravity.END or Gravity.CENTER_VERTICAL else Gravity.BOTTOM)
-        if (landscape) params.setMargins(0, dp(16), dp(16), dp(16))
-        else params.setMargins(dp(8), 0, dp(8), dp(8))
+        if (landscape) params.setMargins(0, dp(10), dp(10), dp(10))
+        else params.setMargins(dp(5), 0, dp(5), dp(5))
         overlay.addView(panel, params)
         playerRoot.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         trackOverlay = overlay
@@ -500,14 +610,17 @@ class PlayerActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_EXTERNAL_SUBTITLE && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
+            try { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            catch (_: Exception) { }
             try {
                 MpmEngine.addSubtitleUri(this, uri)
-                showTracks("sub")
+                handler.postDelayed({ if (!isFinishing) showTracks("sub") }, 400)
             } catch (error: Exception) {
                 showPlayerError("No se pudo cargar el subtítulo: " + (error.message ?: error.javaClass.simpleName))
             }
         }
     }
+
 
     private fun showPlayerMenu() {
         val items = arrayOf("Velocidad de reproducción", "Configuración", "Pantalla completa", "Salir")
