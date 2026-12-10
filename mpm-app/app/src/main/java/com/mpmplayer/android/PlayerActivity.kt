@@ -39,6 +39,8 @@ class PlayerActivity : AppCompatActivity() {
     private var abLoopStart: Double? = null
     private var controlsLocked = false
     private var sleepTimer: Runnable? = null
+    private var lastSurfaceTapAt = 0L
+    private var lastSurfaceTapX = 0f
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
 
@@ -110,6 +112,23 @@ class PlayerActivity : AppCompatActivity() {
             runOnUiThread { startPlaybackAfterRendererReady() }
         })
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        surface.setOnTouchListener { _, event ->
+            if (event.action == android.view.MotionEvent.ACTION_UP &&
+                getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("gestures", true)) {
+                val now = System.currentTimeMillis()
+                if (now - lastSurfaceTapAt in 1..320) {
+                    val direction = if (event.x < surface.width / 2f) -10 else 10
+                    MpmEngine.command(arrayOf("seek", direction.toString(), "relative"))
+                    android.widget.Toast.makeText(this, (if (direction < 0) "−" else "+") + "10 s", android.widget.Toast.LENGTH_SHORT).show()
+                    lastSurfaceTapAt = 0L
+                    true
+                } else {
+                    lastSurfaceTapAt = now
+                    lastSurfaceTapX = event.x
+                    false
+                }
+            } else false
+        }
 
         fun panelBackground(top: Int, bottom: Int, radius: Float) =
             android.graphics.drawable.GradientDrawable(
@@ -200,11 +219,12 @@ class PlayerActivity : AppCompatActivity() {
                 })
                 setOnClickListener { MpmEngine.command(arrayOf("seek", seconds, "relative")) }
             }
-        center.addView(skipControl("↶", "10 s", "-10"),
+        val seekStep = getSharedPreferences("mpm_settings", MODE_PRIVATE).getInt("seek_seconds", 10).coerceIn(5, 60)
+        center.addView(skipControl("↶", seekStep.toString() + " s", (-seekStep).toString()),
             LinearLayout.LayoutParams(dp(70), dp(66)).apply { marginEnd = dp(25) })
         play = overlayButton("▶", true) { MpmEngine.command(arrayOf("cycle", "pause")) }
         center.addView(play, LinearLayout.LayoutParams(dp(58), dp(58)))
-        center.addView(skipControl("↷", "10 s", "10"),
+        center.addView(skipControl("↷", seekStep.toString() + " s", seekStep.toString()),
             LinearLayout.LayoutParams(dp(70), dp(66)).apply { marginStart = dp(25) })
         val centerParams = FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)
         root.addView(center, centerParams)
