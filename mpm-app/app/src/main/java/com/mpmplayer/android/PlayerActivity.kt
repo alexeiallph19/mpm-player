@@ -580,7 +580,7 @@ class PlayerActivity : AppCompatActivity() {
         val scroll = android.widget.ScrollView(this).apply {
             isFillViewport = false; overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = true
-            addView(body, android.widget.ScrollView.LayoutParams(-1, -2))
+            addView(body, android.widget.FrameLayout.LayoutParams(-1, -2))
         }
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val screenHeight = resources.displayMetrics.heightPixels
