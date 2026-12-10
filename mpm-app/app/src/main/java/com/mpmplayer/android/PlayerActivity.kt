@@ -2,6 +2,7 @@ package com.mpmplayer.android
 
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -35,6 +36,9 @@ class PlayerActivity : AppCompatActivity() {
     private var resumeApplied = false
     private var trackPreferencesRestored = false
     private var trackRestoreAttempts = 0
+    private var abLoopStart: Double? = null
+    private var controlsLocked = false
+    private var sleepTimer: Runnable? = null
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
 
@@ -249,7 +253,7 @@ class PlayerActivity : AppCompatActivity() {
         val bottomParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
         root.addView(controls, bottomParams)
 
-        title.text = mediaUri.lastPathSegment?.substringAfterLast('/') ?: "MPM Player"
+        title.text = resolveMediaTitle()
         var controlsVisible = true
         root.setOnClickListener {
             controlsVisible = !controlsVisible
@@ -270,6 +274,7 @@ class PlayerActivity : AppCompatActivity() {
         try {
             Log.i("MPMPlayer", "Renderizador listo; iniciando carga del archivo")
             MpmEngine.loadUri(this, mediaUri)
+            recordPlaybackHistory()
             handler.post(updater)
         } catch (error: Exception) {
             Log.e("MPMPlayer", "Falló la carga del archivo", error)
@@ -624,14 +629,198 @@ class PlayerActivity : AppCompatActivity() {
     }
 
 
+    private fun resolveMediaTitle(): String {
+        var name: String? = null
+        try {
+            contentResolver.query(mediaUri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (i >= 0) name = c.getString(i)
+                }
+            }
+        } catch (_: Exception) { }
+        if (name.isNullOrBlank()) name = mediaUri.lastPathSegment?.substringAfterLast('/')?.takeUnless { v -> v.all { it.isDigit() } }
+        return name?.substringBeforeLast('.', name ?: "")?.takeIf { it.isNotBlank() } ?: "MPM Player"
+    }
+
+    private fun recordPlaybackHistory() {
+        val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        val old = prefs.getString("library_history", "").orEmpty().split("\n").filter { it.isNotBlank() && it != mediaUri.toString() }
+        prefs.edit().putString("library_history", (listOf(mediaUri.toString()) + old).take(100).joinToString("\n")).apply()
+    }
+
+    private fun isFavorite(): Boolean = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        .getString("library_favorites", "").orEmpty().split("\n").contains(mediaUri.toString())
+
+    private fun toggleFavorite() {
+        val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        val items = prefs.getString("library_favorites", "").orEmpty().split("\n").filter { it.isNotBlank() }.toMutableList()
+        val added = if (items.remove(mediaUri.toString())) false else { items.add(0, mediaUri.toString()); true }
+        prefs.edit().putString("library_favorites", items.joinToString("\n")).apply()
+        android.widget.Toast.makeText(this, if (added) "Añadido a Favoritos" else "Quitado de Favoritos", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
     private fun showPlayerMenu() {
-        val items = arrayOf("Velocidad de reproducción", "Configuración", "Pantalla completa", "Salir")
-        AlertDialog.Builder(this).setItems(items) { _, which ->
+        val items = arrayOf("Reproducción", "Audio", "Subtítulos", "Vídeo", "Interfaz",
+            if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos", "Configuración general", "Salir")
+        AlertDialog.Builder(this).setTitle("MPM Player").setItems(items) { _, which ->
+            when (which) {
+                0 -> showPlaybackTools()
+                1 -> showAudioTools()
+                2 -> showSubtitleTools()
+                3 -> showVideoTools()
+                4 -> showInterfaceTools()
+                5 -> toggleFavorite()
+                6 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                7 -> finish()
+            }
+        }.show()
+    }
+
+    private fun showPlaybackTools() {
+        val items = arrayOf("Velocidad", "Repetición A-B", "Repetir archivo", "Temporizador", "Reanudar al abrir")
+        AlertDialog.Builder(this).setTitle("REPRODUCCIÓN").setItems(items) { _, which ->
             when (which) {
                 0 -> showPlaybackSpeed()
-                1 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                1 -> {
+                    val now = MpmEngine.getPropertyDouble("time-pos") ?: 0.0
+                    if (abLoopStart == null) {
+                        abLoopStart = now
+                        MpmEngine.command(arrayOf("set", "ab-loop-a", now.toString()))
+                        android.widget.Toast.makeText(this, "Punto A guardado. Pulsa otra vez para marcar B.", android.widget.Toast.LENGTH_LONG).show()
+                    } else if (now > (abLoopStart ?: 0.0) + 0.5) {
+                        MpmEngine.command(arrayOf("set", "ab-loop-b", now.toString()))
+                        android.widget.Toast.makeText(this, "Repetición A-B activada.", android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        MpmEngine.command(arrayOf("set", "ab-loop-a", "no"))
+                        MpmEngine.command(arrayOf("set", "ab-loop-b", "no"))
+                        abLoopStart = null
+                    }
+                }
+                2 -> {
+                    val enabled = MpmEngine.getPropertyString("loop-file") == "inf"
+                    MpmEngine.setPropertyString("loop-file", if (enabled) "no" else "inf")
+                    android.widget.Toast.makeText(this, if (enabled) "Repetición desactivada" else "Repetir archivo activado", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                3 -> showSleepTimer()
+                4 -> {
+                    val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+                    val enabled = !prefs.getBoolean("resume", true)
+                    prefs.edit().putBoolean("resume", enabled).apply()
+                    android.widget.Toast.makeText(this, if (enabled) "Reanudar activado" else "Reanudar desactivado", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.show()
+    }
+
+    private fun showSleepTimer() {
+        val mins = intArrayOf(0, 15, 30, 45, 60, 90)
+        AlertDialog.Builder(this).setTitle("Pausar reproducción después de")
+            .setItems(arrayOf("Desactivar", "15 minutos", "30 minutos", "45 minutos", "60 minutos", "90 minutos")) { _, which ->
+                sleepTimer?.let { handler.removeCallbacks(it) }
+                sleepTimer = null
+                if (mins[which] > 0) {
+                    val task = Runnable {
+                        if (initialized) MpmEngine.setPropertyBoolean("pause", true)
+                        android.widget.Toast.makeText(this, "Temporizador: reproducción pausada", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                    sleepTimer = task
+                    handler.postDelayed(task, mins[which] * 60000L)
+                }
+            }.show()
+    }
+
+    private fun showAudioTools() {
+        val options = arrayOf("Audio −0.1 s", "Audio +0.1 s", "Volumen máximo 125%", "Volumen máximo 150%", "Volumen máximo 200%", "Canales automáticos", "Estéreo", "5.1")
+        AlertDialog.Builder(this).setTitle("AUDIO").setItems(options) { _, which ->
+            when (which) {
+                0, 1 -> {
+                    val current = MpmEngine.getPropertyDouble("audio-delay") ?: 0.0
+                    MpmEngine.setPropertyDouble("audio-delay", (current + if (which == 0) -0.1 else 0.1).coerceIn(-10.0, 10.0))
+                }
+                2, 3, 4 -> MpmEngine.setPropertyDouble("volume-max", doubleArrayOf(125.0, 150.0, 200.0)[which - 2])
+                5 -> MpmEngine.setPropertyString("audio-channels", "auto")
+                6 -> MpmEngine.setPropertyString("audio-channels", "stereo")
+                7 -> MpmEngine.setPropertyString("audio-channels", "5.1")
+            }
+        }.show()
+    }
+
+    private fun showSubtitleTools() {
+        AlertDialog.Builder(this).setTitle("SUBTÍTULOS")
+            .setItems(arrayOf("Pistas y ajustes", "Fuente predeterminada", "Color blanco", "Color amarillo", "Contorno fino", "Contorno normal", "Contorno grueso")) { _, which ->
+                when (which) {
+                    0 -> showTracks("sub")
+                    1 -> MpmEngine.setPropertyString("sub-font", "sans-serif")
+                    2 -> MpmEngine.setPropertyString("sub-color", "#FFFFFF")
+                    3 -> MpmEngine.setPropertyString("sub-color", "#FFFF00")
+                    4, 5, 6 -> MpmEngine.setPropertyDouble("sub-border-size", doubleArrayOf(1.0, 2.0, 3.0)[which - 4])
+                }
+            }.show()
+    }
+
+    private fun showVideoTools() {
+        AlertDialog.Builder(this).setTitle("VÍDEO")
+            .setItems(arrayOf("Brillo", "Contraste", "Saturación", "Relación de aspecto", "Rotación")) { _, which ->
+                when (which) {
+                    0 -> showVideoAdjustment("Brillo", "brightness")
+                    1 -> showVideoAdjustment("Contraste", "contrast")
+                    2 -> showVideoAdjustment("Saturación", "saturation")
+                    3 -> AlertDialog.Builder(this).setTitle("Relación de aspecto")
+                        .setItems(arrayOf("Automático", "16:9", "4:3", "21:9")) { _, i ->
+                            MpmEngine.setPropertyString("video-aspect-override", arrayOf("-1", "16:9", "4:3", "21:9")[i])
+                        }.show()
+                    4 -> AlertDialog.Builder(this).setTitle("Rotación")
+                        .setItems(arrayOf("0°", "90°", "180°", "270°")) { _, i ->
+                            MpmEngine.setPropertyInt("video-rotate", intArrayOf(0, 90, 180, 270)[i])
+                        }.show()
+                }
+            }.show()
+    }
+
+    private fun showVideoAdjustment(label: String, property: String) {
+        val initial = MpmEngine.getPropertyInt(property) ?: 0
+        val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+        val value = TextView(this).apply { text = initial.toString(); gravity = Gravity.CENTER }
+        val slider = SeekBar(this).apply {
+            max = 200
+            progress = (initial + 100).coerceIn(0, 200)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val v = progress - 100
+                    value.text = v.toString()
+                    if (fromUser) MpmEngine.setPropertyInt(property, v)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+        }
+        layout.addView(value); layout.addView(slider)
+        AlertDialog.Builder(this).setTitle(label).setView(layout)
+            .setPositiveButton("Restablecer") { _, _ -> MpmEngine.setPropertyInt(property, 0) }
+            .setNegativeButton("Cerrar", null).show()
+    }
+
+    private fun showInterfaceTools() {
+        val options = arrayOf(if (controlsLocked) "Desbloquear controles" else "Bloquear controles", "Mostrar controles", "Pantalla completa", "Mantener pantalla encendida")
+        AlertDialog.Builder(this).setTitle("INTERFAZ").setItems(options) { _, which ->
+            when (which) {
+                0 -> {
+                    controlsLocked = !controlsLocked
+                    controls.visibility = if (controlsLocked) View.GONE else View.VISIBLE
+                    play.visibility = if (controlsLocked) View.GONE else View.VISIBLE
+                    title.visibility = if (controlsLocked) View.GONE else View.VISIBLE
+                    android.widget.Toast.makeText(this, if (controlsLocked) "Controles bloqueados. Toca la pantalla para desbloquear." else "Controles desbloqueados", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                1 -> { controls.visibility = View.VISIBLE; play.visibility = View.VISIBLE; title.visibility = View.VISIBLE }
                 2 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                3 -> finish()
+                3 -> {
+                    val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+                    val enabled = !prefs.getBoolean("keep_screen", true)
+                    prefs.edit().putBoolean("keep_screen", enabled).apply()
+                    if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
             }
         }.show()
     }
