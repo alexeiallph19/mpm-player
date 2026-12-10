@@ -762,7 +762,12 @@ class PlayerActivity : AppCompatActivity() {
                     val current = MpmEngine.getPropertyDouble("audio-delay") ?: 0.0
                     MpmEngine.setPropertyDouble("audio-delay", (current + if (which == 0) -0.1 else 0.1).coerceIn(-10.0, 10.0))
                 }
-                2, 3, 4 -> MpmEngine.setPropertyDouble("volume-max", doubleArrayOf(125.0, 150.0, 200.0)[which - 2])
+                2, 3, 4 -> {
+                    val level = doubleArrayOf(125.0, 150.0, 200.0)[which - 2]
+                    MpmEngine.command(arrayOf("set", "volume-max", level.toString()))
+                    MpmEngine.setPropertyDouble("volume", level)
+                    android.widget.Toast.makeText(this, "Volumen: " + level.toInt() + "%", android.widget.Toast.LENGTH_SHORT).show()
+                }
                 5 -> MpmEngine.setPropertyString("audio-channels", "auto")
                 6 -> MpmEngine.setPropertyString("audio-channels", "stereo")
                 7 -> MpmEngine.setPropertyString("audio-channels", "5.1")
