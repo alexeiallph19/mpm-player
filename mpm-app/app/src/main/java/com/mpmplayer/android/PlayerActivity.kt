@@ -361,7 +361,7 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
-        for (type in listOf("audio", "sub")) {
+        if (prefs.getBoolean("remember_tracks", true)) for (type in listOf("audio", "sub")) {
             val saved = prefs.getString(mediaTrackKey(type), null) ?: continue
             if (type == "sub" && saved == "__off__") {
                 MpmEngine.setPropertyInt("sid", -1)
@@ -383,6 +383,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun saveTrackPreference(type: String, id: Int) {
         val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        if (!prefs.getBoolean("remember_tracks", true)) return
         if (type == "sub" && id < 0) {
             prefs.edit().putString(mediaTrackKey(type), "__off__").apply()
             return
@@ -872,6 +873,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(updater)
+        sleepTimer?.let { handler.removeCallbacks(it) }
         if (initialized) {
             try {
                 val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
