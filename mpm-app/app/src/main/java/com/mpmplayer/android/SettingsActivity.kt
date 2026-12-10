@@ -39,12 +39,20 @@ class SettingsActivity : AppCompatActivity() {
         heading(page, "REPRODUCCIÓN")
         page.addView(toggleRow("Decodificación por hardware", "Usar el decodificador disponible del dispositivo.", "hwdec", true, prefs))
         page.addView(toggleRow("Reanudar reproducción", "Recordar la posición de cada archivo.", "resume", true, prefs))
+        page.addView(toggleRow("Recordar audio y subtítulos", "Conservar las pistas elegidas para cada vídeo.", "remember_tracks", true, prefs))
+        heading(page, "BIBLIOTECA")
+        page.addView(TextView(this).apply {
+            text = "La biblioteca permite guardar favoritos, consultar el historial y ordenar por fecha, nombre o tamaño."
+            textSize = 11f
+            setTextColor(0xFF969696.toInt())
+            setPadding(0, dp(3), 0, dp(8))
+        })
         heading(page, "PANTALLA")
         page.addView(toggleRow("Mantener pantalla encendida", "Evitar que la pantalla se apague durante el vídeo.", "keep_screen", true, prefs))
         page.addView(toggleRow("Giro automático", "Permitir cambiar entre las orientaciones compatibles.", "rotate", true, prefs))
         heading(page, "ACERCA DE")
         page.addView(TextView(this).apply {
-            text = "MPM Player 0.3.0\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
+            text = "MPM Player 0.7.0\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
             textSize = 12f
             setLineSpacing(dp(5).toFloat(), 1f)
             setTextColor(0xFF9A9A9A.toInt())
