@@ -40,7 +40,6 @@ class PlayerActivity : AppCompatActivity() {
     private var controlsLocked = false
     private var sleepTimer: Runnable? = null
     private var lastSurfaceTapAt = 0L
-    private var lastSurfaceTapX = 0f
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
 
@@ -117,14 +116,14 @@ class PlayerActivity : AppCompatActivity() {
                 getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("gestures", true)) {
                 val now = System.currentTimeMillis()
                 if (now - lastSurfaceTapAt in 1..320) {
-                    val direction = if (event.x < surface.width / 2f) -10 else 10
+                    val step = getSharedPreferences("mpm_settings", MODE_PRIVATE).getInt("seek_seconds", 10).coerceIn(5, 60)
+                    val direction = if (event.x < surface.width / 2f) -step else step
                     MpmEngine.command(arrayOf("seek", direction.toString(), "relative"))
-                    android.widget.Toast.makeText(this, (if (direction < 0) "−" else "+") + "10 s", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(this, (if (direction < 0) "−" else "+") + step + " s", android.widget.Toast.LENGTH_SHORT).show()
                     lastSurfaceTapAt = 0L
                     true
                 } else {
                     lastSurfaceTapAt = now
-                    lastSurfaceTapX = event.x
                     false
                 }
             } else false
