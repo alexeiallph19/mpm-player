@@ -311,7 +311,9 @@ class PlayerActivity : AppCompatActivity() {
         option("osd-level", "0")
         // Keep styled anime subtitles intact: ASS/SSA fonts, colors, outlines, signs and positioning.
         option("embeddedfonts", "yes")
-        option("sub-ass-override", "no")
+        // Apply only libmpv's scale override to ASS/SSA so the size control works
+        // while keeping script fonts, colors, outlines and positioning wherever possible.
+        option("sub-ass-override", "scale")
         option("sub-use-margins", "yes")
         option("sub-ass-force-margins", "yes")
         option("sub-scale", "1.0")
