@@ -47,6 +47,30 @@ class SettingsActivity : AppCompatActivity() {
             setTextColor(0xFF969696.toInt())
             setPadding(0, dp(3), 0, dp(8))
         })
+        heading(page, "INTERFAZ Y GESTOS")
+        page.addView(toggleRow("Gestos de doble toque", "Toca dos veces a un lado del vídeo para avanzar o retroceder 10 segundos.", "gestures", true, prefs))
+        page.addView(TextView(this).apply {
+            text = "Intervalo de avance y retroceso: " + prefs.getInt("seek_seconds", 10) + " segundos   ›"
+            textSize = 12f
+            setTextColor(0xFFEAEAEA.toInt())
+            setPadding(dp(13), dp(16), dp(13), dp(16))
+            background = GradientDrawable().apply {
+                setColor(0xFF151515.toInt())
+                setStroke(dp(1), 0xFF2D2D2D.toInt())
+                cornerRadius = dp(3).toFloat()
+            }
+            setOnClickListener {
+                val values = intArrayOf(5, 10, 15, 30, 60)
+                androidx.appcompat.app.AlertDialog.Builder(this@SettingsActivity)
+                    .setTitle("Intervalo de salto")
+                    .setSingleChoiceItems(arrayOf("5 segundos", "10 segundos", "15 segundos", "30 segundos", "60 segundos"),
+                        values.indexOf(prefs.getInt("seek_seconds", 10)).coerceAtLeast(0)) { dialog, which ->
+                        prefs.edit().putInt("seek_seconds", values[which]).apply()
+                        text = "Intervalo de avance y retroceso: " + values[which] + " segundos   ›"
+                        dialog.dismiss()
+                    }.setNegativeButton("Cancelar", null).show()
+            }
+        })
         heading(page, "PANTALLA")
         page.addView(toggleRow("Mantener pantalla encendida", "Evitar que la pantalla se apague durante el vídeo.", "keep_screen", true, prefs))
         page.addView(toggleRow("Giro automático", "Permitir cambiar entre las orientaciones compatibles.", "rotate", true, prefs))
