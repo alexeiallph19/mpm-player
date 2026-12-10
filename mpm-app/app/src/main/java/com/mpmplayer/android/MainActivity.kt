@@ -91,6 +91,9 @@ class MainActivity : AppCompatActivity() {
         page.addView(libraryStatus)
         libraryList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(libraryList)
+        page.addView(action("★", "FAVORITOS", "Tus vídeos guardados") { showSavedMedia("library_favorites", "Favoritos") })
+        page.addView(action("◷", "HISTORIAL", "Continuar viendo archivos recientes") { showSavedMedia("library_history", "Historial") })
+        page.addView(action("↕", "ORDENAR BIBLIOTECA", "Nombre, fecha o tamaño") { showSortOptions() })
         permissionRow = action("▣", "PERMITIR ACCESO A VÍDEOS", "Necesario para detectar archivos") {
             val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
             permissionRequest.launch(p)
@@ -139,9 +142,15 @@ class MainActivity : AppCompatActivity() {
         if (!::libraryList.isInitialized) return
         libraryList.removeAllViews()
         val cols = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE)
+        val sort = getSharedPreferences("mpm_settings", MODE_PRIVATE).getString("library_sort", "recent")
+        val order = when (sort) {
+            "name" -> MediaStore.Video.Media.DISPLAY_NAME + " COLLATE NOCASE ASC"
+            "size" -> MediaStore.Video.Media.SIZE + " DESC"
+            else -> MediaStore.Video.Media.DATE_ADDED + " DESC"
+        }
         var count = 0
         try {
-            contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null, MediaStore.Video.Media.DATE_ADDED + " DESC")?.use { c ->
+            contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null, order)?.use { c ->
                 val id = c.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
                 val name = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
                 val dur = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
@@ -193,6 +202,44 @@ class MainActivity : AppCompatActivity() {
         info.addView(TextView(this).apply { text = meta; textSize = 10f; setTextColor(0xFF929292.toInt()); setPadding(0, dp(4), 0, 0) })
         row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
         return row.apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) } }
+    }
+
+    private fun showSavedMedia(key: String, heading: String) {
+        if (!::libraryList.isInitialized) return
+        libraryList.removeAllViews()
+        val uris = getSharedPreferences("mpm_settings", MODE_PRIVATE).getString(key, "").orEmpty()
+            .split("\n").filter { it.isNotBlank() }
+        var count = 0
+        uris.forEach { raw ->
+            try {
+                val uri = Uri.parse(raw)
+                var name = uri.lastPathSegment ?: "Archivo"
+                try {
+                    contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) {
+                            val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                            if (i >= 0) name = c.getString(i) ?: name
+                        }
+                    }
+                } catch (_: Exception) { }
+                libraryList.addView(mediaRow(uri, name, 0L, 0L))
+                count++
+            } catch (_: Exception) { }
+        }
+        libraryStatus.text = if (count == 0) "Todavía no hay elementos en " + heading.lowercase(Locale.ROOT) else heading + ": " + count
+    }
+
+    private fun showSortOptions() {
+        val labels = arrayOf("Más recientes", "Nombre (A-Z)", "Tamaño (mayor primero)")
+        val keys = arrayOf("recent", "name", "size")
+        val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        val selected = keys.indexOf(prefs.getString("library_sort", "recent")).coerceAtLeast(0)
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Ordenar biblioteca")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                prefs.edit().putString("library_sort", keys[which]).apply()
+                dialog.dismiss()
+                loadLibrary()
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun sectionLabel(value: String) = TextView(this).apply {
