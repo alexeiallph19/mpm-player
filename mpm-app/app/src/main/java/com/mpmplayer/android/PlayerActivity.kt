@@ -275,7 +275,11 @@ class PlayerActivity : AppCompatActivity() {
         title.text = resolveMediaTitle()
         var controlsVisible = true
         root.setOnClickListener {
-            controlsVisible = !controlsVisible
+            if (controlsLocked) {
+                controlsLocked = false
+                controlsVisible = true
+                android.widget.Toast.makeText(this, "Controles desbloqueados", android.widget.Toast.LENGTH_SHORT).show()
+            } else controlsVisible = !controlsVisible
             val visibility = if (controlsVisible) View.VISIBLE else View.GONE
             topBar.visibility = visibility
             center.visibility = visibility
