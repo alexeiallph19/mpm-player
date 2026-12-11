@@ -704,132 +704,119 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showMediaInfo() {
-        fun prop(name: String, fallback: String = "No disponible"): String =
+        fun prop(name: String, fallback: String = "—"): String =
             MpmEngine.getPropertyString(name)?.takeIf { it.isNotBlank() && it != "N/A" } ?: fallback
         val width = MpmEngine.getPropertyInt("video-params/w") ?: MpmEngine.getPropertyInt("width") ?: 0
         val height = MpmEngine.getPropertyInt("video-params/h") ?: MpmEngine.getPropertyInt("height") ?: 0
         val fps = MpmEngine.getPropertyDouble("container-fps") ?: MpmEngine.getPropertyDouble("estimated-vf-fps")
         val size = MpmEngine.getPropertyInt("file-size") ?: 0
         val sampleRate = MpmEngine.getPropertyInt("audio-params/samplerate") ?: 0
-        val channels = prop("audio-params/channel-count")
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(22))
+            setPadding(dp(15), dp(12), dp(15), dp(14))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(0xFF090909.toInt())
-                cornerRadius = dp(18).toFloat()
+                cornerRadius = dp(14).toFloat()
             }
         }
         val scroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
             addView(root)
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val dialog = android.app.Dialog(this)
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
-            text = "INFORMACIÓN DEL ARCHIVO"
-            textSize = 12f
-            letterSpacing = 0.12f
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            setTextColor(0xFFAAAAAA.toInt())
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        val close = TextView(this).apply {
-            text = "✕"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFECECEC.toInt())
-            setPadding(dp(12), dp(4), dp(4), dp(4))
-        }
-        header.addView(close)
-        root.addView(header)
-        root.addView(TextView(this).apply {
             text = resolveMediaTitle()
-            textSize = 21f
-            maxLines = 2
+            textSize = 16f
+            maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             setTextColor(0xFFFFFFFF.toInt())
-            setPadding(0, dp(12), 0, dp(5))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "✕"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFBBBBBB.toInt())
+            setPadding(dp(12), dp(3), dp(2), dp(3))
+            setOnClickListener { dialog.dismiss() }
         })
+        root.addView(header)
         root.addView(TextView(this).apply {
-            text = "Motor de reproducción  ·  libmpv"
-            textSize = 13f
-            setTextColor(0xFF9A9A9A.toInt())
-            setPadding(0, 0, 0, dp(16))
+            text = "libmpv  ·  Información del archivo"
+            textSize = 10f
+            setTextColor(0xFF888888.toInt())
+            setPadding(0, dp(2), 0, dp(9))
         })
         fun addSection(title: String, values: List<Pair<String, String>>) {
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(12), dp(14), dp(12))
+                setPadding(dp(10), dp(8), dp(10), dp(7))
                 background = android.graphics.drawable.GradientDrawable().apply {
                     setColor(0xFF171717.toInt())
-                    cornerRadius = dp(12).toFloat()
-                    setStroke(dp(1), 0xFF292929.toInt())
+                    cornerRadius = dp(9).toFloat()
                 }
             }
             card.addView(TextView(this).apply {
                 text = title.uppercase(Locale.getDefault())
-                textSize = 11f
-                letterSpacing = 0.10f
+                textSize = 9f
+                letterSpacing = 0.09f
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                setTextColor(0xFF999999.toInt())
-                setPadding(0, 0, 0, dp(9))
+                setTextColor(0xFFFF8738.toInt())
+                setPadding(0, 0, 0, dp(5))
             })
+            val grid = GridLayout(this).apply { columnCount = 2 }
             values.forEach { (label, value) ->
-                val line = LinearLayout(this).apply {
+                val cell = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(0, dp(5), 0, dp(7))
+                    setPadding(dp(2), dp(3), dp(5), dp(4))
                 }
-                line.addView(TextView(this).apply {
+                cell.addView(TextView(this).apply {
                     text = label
-                    textSize = 11f
+                    textSize = 9f
                     setTextColor(0xFF888888.toInt())
+                    maxLines = 1
                 })
-                line.addView(TextView(this).apply {
+                cell.addView(TextView(this).apply {
                     text = value
-                    textSize = 15f
+                    textSize = 12f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                     typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                    setTextColor(0xFFF3F3F3.toInt())
-                    setPadding(0, dp(2), 0, 0)
+                    setTextColor(0xFFF0F0F0.toInt())
+                    setPadding(0, dp(1), 0, 0)
                 })
-                card.addView(line)
+                grid.addView(cell, GridLayout.LayoutParams().apply {
+                    width = 0; height = -2
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                })
             }
-            root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            card.addView(grid)
+            root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
         }
         addSection("Vídeo", listOf(
             "Códec" to prop("video-codec"),
-            "Resolución" to if (width > 0 && height > 0) "$width × $height" else "No disponible",
-            "Frecuencia de imagen" to (fps?.let { String.format(Locale.US, "%.3f FPS", it) } ?: "No disponible"),
-            "Contenedor" to prop("file-format", prop("demuxer")),
-            "Decodificador" to prop("hwdec-current", "Automático / software")
+            "Resolución" to if (width > 0 && height > 0) "$width × $height" else "—",
+            "FPS" to (fps?.let { String.format(Locale.US, "%.2f", it) } ?: "—"),
+            "Decodificador" to prop("hwdec-current", "Automático")
         ))
         addSection("Audio", listOf(
             "Códec" to prop("audio-codec"),
-            "Canales" to channels,
-            "Frecuencia de muestreo" to if (sampleRate > 0) "${sampleRate / 1000.0} kHz" else "No disponible",
-            "Idioma / pista" to prop("current-tracks/audio/lang")
+            "Canales" to prop("audio-params/channel-count"),
+            "Muestreo" to if (sampleRate > 0) "${sampleRate / 1000} kHz" else "—",
+            "Idioma" to prop("current-tracks/audio/lang")
         ))
-        addSection("Subtítulos", listOf(
-            "Pista activa" to prop("sid"),
-            "Códec" to prop("current-tracks/sub/codec"),
-            "Idioma" to prop("current-tracks/sub/lang")
+        addSection("Subtítulos y archivo", listOf(
+            "Subtítulo" to prop("current-tracks/sub/lang", "Desactivado"),
+            "Formato" to prop("file-format", prop("demuxer")),
+            "Tamaño" to if (size > 0) String.format(Locale.US, "%.0f MB", size / 1048576.0) else "—",
+            "Pista" to prop("sid")
         ))
-        addSection("Archivo", listOf(
-            "Nombre" to resolveMediaTitle(),
-            "Tamaño" to if (size > 0) String.format(Locale.US, "%.1f MB", size / 1048576.0) else "No disponible"
-        ))
-        val dialog = android.app.Dialog(this)
         dialog.setContentView(scroll)
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.setOnShowListener {
-            dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(), -2)
-        }
-        close.setOnClickListener { dialog.dismiss() }
         dialog.show()
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(), -2)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94).toInt(), (resources.displayMetrics.heightPixels * 0.78).toInt())
     }
 
     private fun showPlaybackTools() {
