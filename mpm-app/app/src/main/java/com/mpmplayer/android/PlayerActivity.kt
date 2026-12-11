@@ -686,7 +686,8 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showPlayerMenu() {
         val items = arrayOf("Reproducción", "Audio", "Subtítulos", "Vídeo", "Interfaz",
-            if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos", "Configuración general", "Salir")
+            "Información del archivo", if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos",
+            "Configuración general", "Salir")
         AlertDialog.Builder(this).setTitle("MPM Player").setItems(items) { _, which ->
             when (which) {
                 0 -> showPlaybackTools()
@@ -694,11 +695,36 @@ class PlayerActivity : AppCompatActivity() {
                 2 -> showSubtitleTools()
                 3 -> showVideoTools()
                 4 -> showInterfaceTools()
-                5 -> toggleFavorite()
-                6 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
-                7 -> finish()
+                5 -> showMediaInfo()
+                6 -> toggleFavorite()
+                7 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                8 -> finish()
             }
         }.show()
+    }
+
+    private fun showMediaInfo() {
+        fun prop(name: String, fallback: String = "No disponible"): String =
+            MpmEngine.getPropertyString(name)?.takeIf { it.isNotBlank() && it != "N/A" } ?: fallback
+        val width = MpmEngine.getPropertyInt("video-params/w") ?: MpmEngine.getPropertyInt("width") ?: 0
+        val height = MpmEngine.getPropertyInt("video-params/h") ?: MpmEngine.getPropertyInt("height") ?: 0
+        val fps = MpmEngine.getPropertyDouble("container-fps") ?: MpmEngine.getPropertyDouble("estimated-vf-fps")
+        val size = MpmEngine.getPropertyInt("file-size") ?: 0
+        val lines = listOf(
+            "Archivo: ${resolveMediaTitle()}",
+            "Resolución: " + if (width > 0 && height > 0) "${width} × ${height}" else "No disponible",
+            "FPS: " + (fps?.let { String.format(Locale.US, "%.3f", it) } ?: "No disponible"),
+            "Contenedor: ${prop("file-format", prop("demuxer"))}",
+            "Códec de vídeo: ${prop("video-codec")}",
+            "Códec de audio: ${prop("audio-codec")}",
+            "Decodificador: ${prop("hwdec-current", "Automático / software")}",
+            "Frecuencia de audio: " + ((MpmEngine.getPropertyInt("audio-params/samplerate") ?: 0).let { if (it > 0) "${it} Hz" else "No disponible" }),
+            "Canales: ${prop("audio-params/channel-count")}",
+            "Tamaño: " + if (size > 0) String.format(Locale.US, "%.1f MB", size / 1048576.0) else "No disponible"
+        )
+        AlertDialog.Builder(this).setTitle("INFORMACIÓN DEL ARCHIVO")
+            .setMessage(lines.joinToString("\n"))
+            .setPositiveButton("Cerrar", null).show()
     }
 
     private fun showPlaybackTools() {
@@ -855,10 +881,10 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showPlaybackSpeed() {
-        val speeds = doubleArrayOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+        val speeds = doubleArrayOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0)
         val labels = speeds.map { "${it}×" }.toTypedArray()
         val current = MpmEngine.getPropertyDouble("speed") ?: 1.0
-        val selected = speeds.indices.minByOrNull { kotlin.math.abs(speeds[it] - current) } ?: 2
+        val selected = speeds.indices.minByOrNull { kotlin.math.abs(speeds[it] - current) } ?: 3
         AlertDialog.Builder(this).setTitle("Velocidad")
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 MpmEngine.setPropertyDouble("speed", speeds[which])
