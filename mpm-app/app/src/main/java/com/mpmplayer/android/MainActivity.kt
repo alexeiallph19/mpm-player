@@ -15,6 +15,8 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.GridLayout
+import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,7 +32,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private lateinit var libraryList: LinearLayout
+    private lateinit var libraryList: GridLayout
     private lateinit var libraryStatus: TextView
     private lateinit var permissionRow: View
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -89,8 +91,13 @@ class MainActivity : AppCompatActivity() {
         })
         libraryStatus = TextView(this).apply { text = "Buscando vídeos…"; textSize = 12f; setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(10), 0, dp(10)) }
         page.addView(libraryStatus)
-        libraryList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        page.addView(libraryList)
+        libraryList = GridLayout(this).apply {
+            columnCount = (resources.configuration.screenWidthDp / 170).coerceIn(2, 4)
+            useDefaultMargins = false
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            setPadding(dp(0), dp(2), dp(0), dp(4))
+        }
+        page.addView(libraryList, LinearLayout.LayoutParams(-1, -2))
         page.addView(action("★", "FAVORITOS", "Tus vídeos guardados") { showSavedMedia("library_favorites", "Favoritos") })
         page.addView(action("◷", "HISTORIAL", "Continuar viendo archivos recientes") { showSavedMedia("library_history", "Historial") })
         page.addView(action("↕", "ORDENAR BIBLIOTECA", "Nombre, fecha o tamaño") { showSortOptions() })
@@ -188,22 +195,25 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { libraryStatus.text = "No se pudo leer la carpeta: ${e.localizedMessage}" }
     }
     private fun mediaRow(uri: Uri, name: String, duration: Long, size: Long): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(9), dp(9), dp(9), dp(9))
-            background = GradientDrawable().apply { setColor(0xFF151515.toInt()); cornerRadius = dp(3).toFloat() }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(7), dp(7), dp(7), dp(9))
+            background = GradientDrawable().apply { setColor(0xFF151515.toInt()); setStroke(dp(1), 0xFF292929.toInt()); cornerRadius = dp(5).toFloat() }
             isClickable = true; isFocusable = true; setOnClickListener { launchPlayer(uri) }
         }
-        val image = ImageView(this).apply { setBackgroundColor(0xFF252525.toInt()); scaleType = ImageView.ScaleType.CENTER_CROP }
-        try { if (Build.VERSION.SDK_INT >= 29) image.setImageBitmap(contentResolver.loadThumbnail(uri, android.util.Size(dp(88), dp(56)), null)) } catch (_: Exception) {}
-        row.addView(image, LinearLayout.LayoutParams(dp(88), dp(56)))
-        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
-        info.addView(TextView(this).apply { text = name; textSize = 12f; maxLines = 2; setTextColor(0xFFF1F1F1.toInt()) })
-        val meta = if (duration > 0) String.format(Locale.US, "%02d:%02d", duration / 60000, (duration / 1000) % 60) else String.format(Locale.US, "%.1f MB", size / 1e6)
-        info.addView(TextView(this).apply { text = meta; textSize = 10f; setTextColor(0xFF929292.toInt()); setPadding(0, dp(4), 0, 0) })
-        row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-        return row.apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) } }
+        val preview = FrameLayout(this).apply { setBackgroundColor(0xFF242424.toInt()) }
+        val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(0xFF242424.toInt()); contentDescription = name }
+        try { if (Build.VERSION.SDK_INT >= 29) image.setImageBitmap(contentResolver.loadThumbnail(uri, android.util.Size(dp(300), dp(170)), null)) } catch (_: Exception) { }
+        preview.addView(image, FrameLayout.LayoutParams(-1, -1))
+        val playMark = TextView(this).apply { text = "▶"; textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xFFEDEDED.toInt()); background = GradientDrawable().apply { setColor(0x99000000.toInt()); shape = GradientDrawable.OVAL } }
+        preview.addView(playMark, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
+        val meta = if (duration > 0) String.format(Locale.US, "%02d:%02d", duration / 60000, (duration / 1000) % 60) else if (size > 0) String.format(Locale.US, "%.1f MB", size / 1e6) else "VÍDEO"
+        val durationLabel = TextView(this).apply { text = meta; textSize = 9f; setTextColor(0xFFFFFFFF.toInt()); setPadding(dp(6), dp(3), dp(6), dp(3)); background = GradientDrawable().apply { setColor(0xCC080808.toInt()); cornerRadius = dp(3).toFloat() } }
+        preview.addView(durationLabel, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(5), dp(5)) })
+        card.addView(preview, LinearLayout.LayoutParams(-1, dp(104)))
+        card.addView(TextView(this).apply { text = name; textSize = 11f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFFF1F1F1.toInt()); setPadding(dp(2), dp(8), dp(2), 0) }, LinearLayout.LayoutParams(-1, -2))
+        return card.apply { layoutParams = GridLayout.LayoutParams().apply { width = 0; height = -2; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f); setMargins(dp(4), dp(5), dp(4), dp(5)) } }
     }
-
     private fun showSavedMedia(key: String, heading: String) {
         if (!::libraryList.isInitialized) return
         libraryList.removeAllViews()
