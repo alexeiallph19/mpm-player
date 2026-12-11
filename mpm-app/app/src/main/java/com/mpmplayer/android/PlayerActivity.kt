@@ -1,16 +1,22 @@
 package com.mpmplayer.android
 
+import android.content.ContentValues
 import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.provider.MediaStore
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Environment
 import android.view.Gravity
 import android.view.View
 import android.util.Log
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -19,6 +25,9 @@ import androidx.appcompat.app.AppCompatActivity
 import com.mpmplayer.android.engine.MpmEngine
 import com.mpmplayer.android.engine.MpmVideoSurface
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import android.util.LruCache
 
 class PlayerActivity : AppCompatActivity() {
     private lateinit var surface: MpmVideoSurface
@@ -40,6 +49,14 @@ class PlayerActivity : AppCompatActivity() {
     private var controlsLocked = false
     private var sleepTimer: Runnable? = null
     private var lastSurfaceTapAt = 0L
+    private var previewImage: ImageView? = null
+    private var previewSecond = Int.MIN_VALUE
+    private val previewRequestToken = AtomicInteger(0)
+    private val previewExecutor = Executors.newSingleThreadExecutor()
+    private val captureExecutor = Executors.newSingleThreadExecutor()
+    private val previewCache = object : LruCache<Int, Bitmap>(12 * 1024) {
+        override fun sizeOf(key: Int, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+    }
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
 
@@ -111,6 +128,17 @@ class PlayerActivity : AppCompatActivity() {
             runOnUiThread { startPlaybackAfterRendererReady() }
         })
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        previewImage = ImageView(this).apply {
+            visibility = View.GONE
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF111111.toInt())
+                setStroke(dp(1), 0xFFBDBDBD.toInt())
+                cornerRadius = dp(5).toFloat()
+            }
+            elevation = dp(8).toFloat()
+        }
+        root.addView(previewImage, FrameLayout.LayoutParams(dp(150), dp(84)))
         surface.setOnTouchListener { _, event ->
             if (event.action == android.view.MotionEvent.ACTION_UP &&
                 getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("gestures", true)) {
@@ -243,12 +271,22 @@ class PlayerActivity : AppCompatActivity() {
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66FFFFFF)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                    if (fromUser) position.text = time(value.toDouble())
+                    if (fromUser) {
+                        position.text = time(value.toDouble())
+                        requestSeekPreview(value)
+                    }
                 }
-                override fun onStartTrackingTouch(bar: SeekBar?) { seeking = true }
+                override fun onStartTrackingTouch(bar: SeekBar?) {
+                    seeking = true
+                    previewSecond = Int.MIN_VALUE
+                    previewImage?.visibility = View.VISIBLE
+                    requestSeekPreview(bar?.progress ?: 0)
+                }
                 override fun onStopTrackingTouch(bar: SeekBar?) {
                     MpmEngine.command(arrayOf("seek", bar?.progress?.toString() ?: "0", "absolute"))
                     seeking = false
+                    previewImage?.visibility = View.GONE
+                    previewRequestToken.incrementAndGet()
                 }
             })
         }
@@ -873,14 +911,112 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun captureFrame() {
+        if (!initialized) return
+        val stamp = System.currentTimeMillis()
+        val tempFile = java.io.File(cacheDir, "mpm-capture-$stamp.png")
         try {
-            val folder = java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), "MPM Player")
-            if (!folder.exists() && !folder.mkdirs()) throw IllegalStateException("No se pudo crear la carpeta de capturas")
-            val file = java.io.File(folder, "MPM-${System.currentTimeMillis()}.png")
-            MpmEngine.command(arrayOf("screenshot-to-file", file.absolutePath, "video"))
-            android.widget.Toast.makeText(this, "Captura guardada en Android/data/com.mpmplayer.android/files/Pictures/MPM Player", android.widget.Toast.LENGTH_LONG).show()
+            if (tempFile.exists()) tempFile.delete()
+            MpmEngine.command(arrayOf("screenshot-to-file", tempFile.absolutePath, "video"))
+            captureExecutor.execute {
+                var stableChecks = 0
+                var previousLength = 0L
+                try {
+                    val deadline = System.currentTimeMillis() + 7000L
+                    while (System.currentTimeMillis() < deadline && stableChecks < 3) {
+                        Thread.sleep(150L)
+                        val length = if (tempFile.exists()) tempFile.length() else 0L
+                        if (length > 0L && length == previousLength) stableChecks++ else stableChecks = 0
+                        previousLength = length
+                    }
+                    if (!tempFile.exists() || tempFile.length() <= 0L || stableChecks < 3) {
+                        throw IllegalStateException("El motor no generó la imagen a tiempo")
+                    }
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, "MPM-$stamp.png")
+                        put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("No se pudo crear el archivo en Descargas")
+                    try {
+                        contentResolver.openOutputStream(uri, "w")?.use { output ->
+                            tempFile.inputStream().use { input -> input.copyTo(output) }
+                        } ?: throw IllegalStateException("No se pudo escribir la captura")
+                        val completed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                        contentResolver.update(uri, completed, null, null)
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                android.widget.Toast.makeText(this, "Captura guardada en Descargas", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    } catch (error: Exception) {
+                        contentResolver.delete(uri, null, null)
+                        throw error
+                    }
+                } catch (error: Exception) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            android.widget.Toast.makeText(this, "No se pudo guardar la captura: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } finally {
+                    tempFile.delete()
+                }
+            }
         } catch (error: Exception) {
+            tempFile.delete()
             android.widget.Toast.makeText(this, "No se pudo capturar: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun requestSeekPreview(seconds: Int) {
+        val image = previewImage ?: return
+        val target = seconds.coerceAtLeast(0)
+        val cached = previewCache.get(target)
+        position.text = time(target.toDouble())
+        val location = IntArray(2)
+        seek.getLocationOnScreen(location)
+        val rootLocation = IntArray(2)
+        playerRoot.getLocationOnScreen(rootLocation)
+        val width = dp(150)
+        val height = dp(84)
+        val fraction = if (seek.max > 0) target.toFloat() / seek.max.toFloat() else 0f
+        val centerX = location[0] - rootLocation[0] + (seek.width * fraction).toInt()
+        image.x = (centerX - width / 2).coerceIn(0, (playerRoot.width - width).coerceAtLeast(0)).toFloat()
+        image.y = (location[1] - rootLocation[1] - height - dp(12)).coerceAtLeast(dp(4)).toFloat()
+        if (cached != null) {
+            image.setImageBitmap(cached)
+            image.visibility = View.VISIBLE
+            previewSecond = target
+            return
+        }
+        if (previewSecond == target) return
+        previewSecond = target
+        val token = previewRequestToken.incrementAndGet()
+        previewExecutor.execute {
+            if (token != previewRequestToken.get()) return@execute
+            var retriever: MediaMetadataRetriever? = null
+            try {
+                retriever = MediaMetadataRetriever()
+                retriever.setDataSource(this, mediaUri)
+                val frame = retriever.getFrameAtTime(target * 1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                if (frame != null) {
+                    val scaled = Bitmap.createScaledBitmap(frame, width, height, true)
+                    if (scaled !== frame) frame.recycle()
+                    previewCache.put(target, scaled)
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed && seeking && previewSecond == target && token == previewRequestToken.get()) {
+                            image.setImageBitmap(scaled)
+                            image.visibility = View.VISIBLE
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                Log.w("MPMPlayer", "No se pudo extraer la vista previa en $target s", error)
+            } finally {
+                try { retriever?.release() } catch (_: Exception) {}
+            }
         }
     }
 
@@ -1106,6 +1242,9 @@ class PlayerActivity : AppCompatActivity() {
     override fun onDestroy() {
         handler.removeCallbacks(updater)
         sleepTimer?.let { handler.removeCallbacks(it) }
+        previewRequestToken.incrementAndGet()
+        previewExecutor.shutdownNow()
+        captureExecutor.shutdown()
         if (initialized) {
             try {
                 val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
