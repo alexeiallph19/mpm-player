@@ -207,7 +207,7 @@ class MainActivity : AppCompatActivity() {
                 while (c.moveToNext()) {
                     val uri = Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(id).toString())
                     val relative = c.getString(path).orEmpty().trimEnd('/')
-                    val folder = relative.substringAfterLast('/', relative).ifBlank { "Almacenamiento interno" }
+                    val folder = relative.ifBlank { "Almacenamiento interno" }
                     videos.add(LibraryVideo(uri, c.getString(name) ?: "Vídeo", c.getLong(dur), c.getLong(size), folder))
                 }
             }
@@ -240,7 +240,7 @@ class MainActivity : AppCompatActivity() {
                     })
                     val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     labels.addView(TextView(this).apply {
-                        text = folder
+                        text = folder.substringAfterLast('/').ifBlank { "Almacenamiento interno" }
                         textSize = 14f
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
@@ -278,6 +278,21 @@ class MainActivity : AppCompatActivity() {
     }
     private fun showMediaStoreFolderContents(folder: String) {
         libraryList.removeAllViews()
+        val back = TextView(this).apply {
+            text = "‹   Todas las carpetas"
+            textSize = 13f
+            setTextColor(0xFFFF8738.toInt())
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+            isClickable = true
+            setOnClickListener {
+                selectedMediaFolder = null
+                loadLibrary("all")
+            }
+        }
+        libraryList.addView(back, GridLayout.LayoutParams().apply {
+            width = -1; height = -2
+            columnSpec = GridLayout.spec(0, libraryList.columnCount.coerceAtLeast(1))
+        })
         val cols = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE, MediaStore.Video.Media.RELATIVE_PATH)
         var count = 0
         try {
@@ -289,14 +304,13 @@ class MainActivity : AppCompatActivity() {
                 val path = c.getColumnIndexOrThrow(MediaStore.Video.Media.RELATIVE_PATH)
                 while (c.moveToNext()) {
                     val relative = c.getString(path).orEmpty().trimEnd('/')
-                    val currentFolder = relative.substringAfterLast('/', relative).ifBlank { "Almacenamiento interno" }
-                    if (!currentFolder.equals(folder, true)) continue
+                    if (!relative.equals(folder, true)) continue
                     val uri = Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(id).toString())
                     libraryList.addView(mediaRow(uri, c.getString(name) ?: "Vídeo", c.getLong(duration), c.getLong(size)))
                     count++
                 }
             }
-            libraryStatus.text = "$folder · $count vídeos"
+            libraryStatus.text = "${folder.substringAfterLast('/')} · $count vídeos"
         } catch (e: Exception) {
             libraryStatus.text = "No se pudo abrir la carpeta: ${e.localizedMessage}"
         }
