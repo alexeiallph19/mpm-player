@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var libraryStatus: TextView
     private lateinit var permissionRow: View
     private var activeSection: String = "all"
+    private var selectedMediaFolder: String? = null
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let {
             try { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: SecurityException) {}
@@ -161,7 +162,7 @@ class MainActivity : AppCompatActivity() {
             "history" -> showSavedMedia("library_history", "Historial")
             "downloads" -> loadLibrary("downloads")
             "folders" -> { libraryList.removeAllViews(); libraryStatus.text = "Elige una carpeta para explorar sus vídeos."; }
-            else -> loadLibrary("all")
+            else -> { selectedMediaFolder = null; loadLibrary("all") }
         }
     }
     private fun selectSection(section: String) {
@@ -211,32 +212,96 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             val columns = libraryList.columnCount.coerceAtLeast(1)
-            if (section == "all") {
-                videos.groupBy { it.folder }.forEach { (folder, items) ->
-                    val heading = TextView(this).apply {
-                        text = "$folder   ·   ${items.size}"
-                        textSize = 13f
-                        letterSpacing = 0.025f
-                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                        setTextColor(0xFFECECEC.toInt())
-                        setPadding(dp(5), dp(17), dp(5), dp(7))
+            val folderPath = selectedMediaFolder
+            if (section == "all" && folderPath == null) {
+                val groups = videos.groupBy { it.folder }
+                groups.toSortedMap(String.CASE_INSENSITIVE_ORDER).forEach { (folder, items) ->
+                    val tile = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(14), dp(15), dp(10), dp(15))
+                        background = GradientDrawable().apply {
+                            setColor(0xFF171717.toInt())
+                            setStroke(dp(1), 0xFF303030.toInt())
+                            cornerRadius = dp(10).toFloat()
+                        }
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener {
+                            selectedMediaFolder = folder
+                            showMediaStoreFolderContents(folder)
+                        }
                     }
-                    libraryList.addView(heading, GridLayout.LayoutParams().apply {
-                        width = -1; height = -2
-                        columnSpec = GridLayout.spec(0, columns)
+                    tile.addView(TextView(this).apply {
+                        text = "▰"
+                        textSize = 25f
+                        setTextColor(0xFFFF7A1A.toInt())
+                        setPadding(0, 0, dp(12), 0)
                     })
-                    items.forEach { item ->
-                        libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size))
-                    }
+                    val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    labels.addView(TextView(this).apply {
+                        text = folder
+                        textSize = 14f
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setTextColor(0xFFF3F3F3.toInt())
+                    })
+                    labels.addView(TextView(this).apply {
+                        text = "${items.size} vídeos"
+                        textSize = 11f
+                        setTextColor(0xFF999999.toInt())
+                        setPadding(0, dp(3), 0, 0)
+                    })
+                    tile.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+                    tile.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(0xFF777777.toInt()) })
+                    libraryList.addView(tile, GridLayout.LayoutParams().apply {
+                        width = 0; height = -2
+                        columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                        setMargins(dp(5), dp(5), dp(5), dp(5))
+                    })
                 }
             } else {
-                videos.forEach { item -> libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size)) }
+                videos.filter { folderPath == null || it.folder == folderPath }.forEach { item ->
+                    libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size))
+                }
             }
-            val count = videos.size
-            libraryStatus.text = if (count == 0) { if (section == "downloads") "No hay vídeos en Descargas." else "No se encontraron vídeos. Explora una carpeta." } else if (section == "downloads") "$count vídeos descargados" else "$count vídeos · agrupados por carpeta"
+            val count = if (folderPath == null) videos.size else videos.count { it.folder == folderPath }
+            libraryStatus.text = when {
+                count == 0 -> if (section == "downloads") "No hay vídeos en Descargas." else "No se encontraron vídeos."
+                section == "downloads" -> "$count vídeos descargados"
+                folderPath != null -> "$folderPath · $count vídeos"
+                else -> "${videos.map { it.folder }.distinct().size} carpetas · $count vídeos"
+            }
             permissionRow.visibility = View.GONE
         } catch (e: Exception) { libraryStatus.text = "Error al leer vídeos: ${e.localizedMessage}" }
     }
+    private fun showMediaStoreFolderContents(folder: String) {
+        libraryList.removeAllViews()
+        val cols = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE, MediaStore.Video.Media.RELATIVE_PATH)
+        var count = 0
+        try {
+            contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null, MediaStore.Video.Media.DISPLAY_NAME + " COLLATE NOCASE ASC")?.use { c ->
+                val id = c.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val name = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val duration = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+                val size = c.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+                val path = c.getColumnIndexOrThrow(MediaStore.Video.Media.RELATIVE_PATH)
+                while (c.moveToNext()) {
+                    val relative = c.getString(path).orEmpty().trimEnd('/')
+                    val currentFolder = relative.substringAfterLast('/', relative).ifBlank { "Almacenamiento interno" }
+                    if (!currentFolder.equals(folder, true)) continue
+                    val uri = Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(id).toString())
+                    libraryList.addView(mediaRow(uri, c.getString(name) ?: "Vídeo", c.getLong(duration), c.getLong(size)))
+                    count++
+                }
+            }
+            libraryStatus.text = "$folder · $count vídeos"
+        } catch (e: Exception) {
+            libraryStatus.text = "No se pudo abrir la carpeta: ${e.localizedMessage}"
+        }
+    }
+
     private fun showFolderContents(tree: Uri) {
         libraryList.removeAllViews()
         var count = 0
