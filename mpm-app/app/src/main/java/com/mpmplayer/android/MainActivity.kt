@@ -35,14 +35,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var libraryList: GridLayout
     private lateinit var libraryStatus: TextView
     private lateinit var permissionRow: View
+    private var activeSection: String = "all"
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let {
             try { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: SecurityException) {}
+            activeSection = "folders"
             showFolderContents(it)
         }
     }
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) loadLibrary() else { libraryStatus.text = "Permite el acceso a vídeos."; permissionRow.visibility = View.VISIBLE }
+        if (granted) refreshActiveSection() else { libraryStatus.text = "Permite el acceso a vídeos."; permissionRow.visibility = View.VISIBLE }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,6 +93,14 @@ class MainActivity : AppCompatActivity() {
         })
         libraryStatus = TextView(this).apply { text = "Buscando vídeos…"; textSize = 12f; setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(10), 0, dp(10)) }
         page.addView(libraryStatus)
+        val sectionBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        sectionBar.addView(sectionChip("TODO", "all"))
+        sectionBar.addView(sectionChip("DESCARGAS", "downloads"))
+        sectionBar.addView(sectionChip("CARPETAS", "folders"))
+        sectionBar.addView(sectionChip("FAVORITOS", "favorites"))
+        sectionBar.addView(sectionChip("HISTORIAL", "history"))
+        val sectionScroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(sectionBar) }
+        page.addView(sectionScroll, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
         libraryList = GridLayout(this).apply {
             columnCount = (resources.configuration.screenWidthDp / 170).coerceIn(2, 4)
             useDefaultMargins = false
@@ -139,13 +149,38 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onResume() {
         super.onResume()
-        if (::libraryList.isInitialized && hasLibraryPermission()) loadLibrary()
+        if (::libraryList.isInitialized && hasLibraryPermission()) refreshActiveSection()
     }
     private fun hasLibraryPermission(): Boolean {
         val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
         return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     }
-    private fun loadLibrary() {
+    private fun refreshActiveSection() {
+        when (activeSection) {
+            "favorites" -> showSavedMedia("library_favorites", "Favoritos")
+            "history" -> showSavedMedia("library_history", "Historial")
+            "folders" -> { libraryList.removeAllViews(); libraryStatus.text = "Elige una carpeta para explorar sus vídeos."; }
+            else -> loadLibrary()
+        }
+    }
+    private fun selectSection(section: String) {
+        activeSection = section
+        when (section) {
+            "downloads" -> loadLibrary("downloads")
+            "folders" -> folderPicker.launch(null)
+            "favorites" -> showSavedMedia("library_favorites", "Favoritos")
+            "history" -> showSavedMedia("library_history", "Historial")
+            else -> loadLibrary("all")
+        }
+    }
+    private fun sectionChip(label: String, section: String): TextView = TextView(this).apply {
+        text = label; textSize = 10f; letterSpacing = 0.05f; gravity = Gravity.CENTER
+        setTextColor(0xFFF2F2F2.toInt()); setPadding(dp(12), dp(9), dp(12), dp(9))
+        background = GradientDrawable().apply { setColor(if (activeSection == section) 0xFF303030.toInt() else 0xFF151515.toInt()); setStroke(dp(1), 0xFF383838.toInt()); cornerRadius = dp(4).toFloat() }
+        isClickable = true; isFocusable = true; setOnClickListener { selectSection(section) }
+        layoutParams = LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(6) }
+    }
+    private fun loadLibrary(section: String = "all") {
         if (!::libraryList.isInitialized) return
         libraryList.removeAllViews()
         val cols = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE)
@@ -156,8 +191,10 @@ class MainActivity : AppCompatActivity() {
             else -> MediaStore.Video.Media.DATE_ADDED + " DESC"
         }
         var count = 0
+        val selection = if (section == "downloads") MediaStore.Video.Media.RELATIVE_PATH + " LIKE ?" else null
+        val selectionArgs = if (section == "downloads") arrayOf("%Download/%") else null
         try {
-            contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null, order)?.use { c ->
+            contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, selection, selectionArgs, order)?.use { c ->
                 val id = c.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
                 val name = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
                 val dur = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
@@ -168,7 +205,7 @@ class MainActivity : AppCompatActivity() {
                     count++
                 }
             }
-            libraryStatus.text = if (count == 0) "No se encontraron vídeos. Explora una carpeta." else "$count vídeos encontrados"
+            libraryStatus.text = if (count == 0) { if (section == "downloads") "No hay vídeos en Descargas." else "No se encontraron vídeos. Explora una carpeta." } else if (section == "downloads") "$count vídeos descargados" else "$count vídeos encontrados"
             permissionRow.visibility = View.GONE
         } catch (e: Exception) { libraryStatus.text = "Error al leer vídeos: ${e.localizedMessage}" }
     }
@@ -215,6 +252,7 @@ class MainActivity : AppCompatActivity() {
         return card.apply { layoutParams = GridLayout.LayoutParams().apply { width = 0; height = -2; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f); setMargins(dp(4), dp(5), dp(4), dp(5)) } }
     }
     private fun showSavedMedia(key: String, heading: String) {
+        activeSection = if (key == "library_favorites") "favorites" else "history"
         if (!::libraryList.isInitialized) return
         libraryList.removeAllViews()
         val uris = getSharedPreferences("mpm_settings", MODE_PRIVATE).getString(key, "").orEmpty()
