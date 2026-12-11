@@ -787,10 +787,12 @@ class PlayerActivity : AppCompatActivity() {
                     setTextColor(0xFFF0F0F0.toInt())
                     setPadding(0, dp(1), 0, 0)
                 })
-                grid.addView(cell, android.widget.GridLayout.LayoutParams().apply {
-                    width = 0; height = -2
-                    columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
-                })
+                grid.addView(cell, android.widget.GridLayout.LayoutParams(
+                    android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED),
+                    android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f),
+                    0,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
             }
             card.addView(grid)
             root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
