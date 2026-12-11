@@ -235,7 +235,7 @@ class MainActivity : AppCompatActivity() {
                     tile.addView(TextView(this).apply {
                         text = "▰"
                         textSize = 25f
-                        setTextColor(0xFFFF7A1A.toInt())
+                        setTextColor(0xFFBDBDBD.toInt())
                         setPadding(0, 0, dp(12), 0)
                     })
                     val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -281,7 +281,7 @@ class MainActivity : AppCompatActivity() {
         val back = TextView(this).apply {
             text = "‹   Todas las carpetas"
             textSize = 13f
-            setTextColor(0xFFFF8738.toInt())
+            setTextColor(0xFFE0E0E0.toInt())
             setPadding(dp(8), dp(12), dp(8), dp(12))
             isClickable = true
             setOnClickListener {
