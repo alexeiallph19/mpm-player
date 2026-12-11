@@ -766,7 +766,7 @@ class PlayerActivity : AppCompatActivity() {
                 setTextColor(0xFFFF8738.toInt())
                 setPadding(0, 0, 0, dp(5))
             })
-            val grid = GridLayout(this).apply { columnCount = 2 }
+            val grid = android.widget.GridLayout(this).apply { columnCount = 2 }
             values.forEach { (label, value) ->
                 val cell = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -787,9 +787,9 @@ class PlayerActivity : AppCompatActivity() {
                     setTextColor(0xFFF0F0F0.toInt())
                     setPadding(0, dp(1), 0, 0)
                 })
-                grid.addView(cell, GridLayout.LayoutParams().apply {
+                grid.addView(cell, android.widget.GridLayout.LayoutParams().apply {
                     width = 0; height = -2
-                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                    columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
                 })
             }
             card.addView(grid)
