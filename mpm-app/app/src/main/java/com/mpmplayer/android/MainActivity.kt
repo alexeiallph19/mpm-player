@@ -191,22 +191,49 @@ class MainActivity : AppCompatActivity() {
             "size" -> MediaStore.Video.Media.SIZE + " DESC"
             else -> MediaStore.Video.Media.DATE_ADDED + " DESC"
         }
-        var count = 0
+        data class LibraryVideo(val uri: Uri, val name: String, val duration: Long, val size: Long, val folder: String)
+        val videos = mutableListOf<LibraryVideo>()
         val selection = if (section == "downloads") MediaStore.Video.Media.RELATIVE_PATH + " LIKE ?" else null
         val selectionArgs = if (section == "downloads") arrayOf("%Download/%") else null
         try {
-            contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, selection, selectionArgs, order)?.use { c ->
+            val queryColumns = cols + MediaStore.Video.Media.RELATIVE_PATH
+            contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, queryColumns, selection, selectionArgs, order)?.use { c ->
                 val id = c.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
                 val name = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
                 val dur = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
                 val size = c.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+                val path = c.getColumnIndexOrThrow(MediaStore.Video.Media.RELATIVE_PATH)
                 while (c.moveToNext()) {
                     val uri = Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(id).toString())
-                    libraryList.addView(mediaRow(uri, c.getString(name) ?: "Vídeo", c.getLong(dur), c.getLong(size)))
-                    count++
+                    val relative = c.getString(path).orEmpty().trimEnd('/')
+                    val folder = relative.substringAfterLast('/', relative).ifBlank { "Almacenamiento interno" }
+                    videos.add(LibraryVideo(uri, c.getString(name) ?: "Vídeo", c.getLong(dur), c.getLong(size), folder))
                 }
             }
-            libraryStatus.text = if (count == 0) { if (section == "downloads") "No hay vídeos en Descargas." else "No se encontraron vídeos. Explora una carpeta." } else if (section == "downloads") "$count vídeos descargados" else "$count vídeos encontrados"
+            val columns = libraryList.columnCount.coerceAtLeast(1)
+            if (section == "all") {
+                videos.groupBy { it.folder }.forEach { (folder, items) ->
+                    val heading = TextView(this).apply {
+                        text = "$folder   ·   ${items.size}"
+                        textSize = 13f
+                        letterSpacing = 0.025f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setTextColor(0xFFECECEC.toInt())
+                        setPadding(dp(5), dp(17), dp(5), dp(7))
+                    }
+                    libraryList.addView(heading, GridLayout.LayoutParams().apply {
+                        width = -1; height = -2
+                        columnSpec = GridLayout.spec(0, columns)
+                    })
+                    items.forEach { item ->
+                        libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size))
+                    }
+                }
+            } else {
+                videos.forEach { item -> libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size)) }
+            }
+            val count = videos.size
+            libraryStatus.text = if (count == 0) { if (section == "downloads") "No hay vídeos en Descargas." else "No se encontraron vídeos. Explora una carpeta." } else if (section == "downloads") "$count vídeos descargados" else "$count vídeos · agrupados por carpeta"
             permissionRow.visibility = View.GONE
         } catch (e: Exception) { libraryStatus.text = "Error al leer vídeos: ${e.localizedMessage}" }
     }
