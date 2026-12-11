@@ -76,7 +76,7 @@ class SettingsActivity : AppCompatActivity() {
         page.addView(toggleRow("Giro automático", "Permitir cambiar entre las orientaciones compatibles.", "rotate", true, prefs))
         heading(page, "ACERCA DE")
         page.addView(TextView(this).apply {
-            text = "MPM Player 0.8.0\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
+            text = "MPM Player 0.8.1\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
             textSize = 12f
             setLineSpacing(dp(5).toFloat(), 1f)
             setTextColor(0xFF9A9A9A.toInt())
