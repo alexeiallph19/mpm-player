@@ -788,11 +788,12 @@ class PlayerActivity : AppCompatActivity() {
                     setPadding(0, dp(1), 0, 0)
                 })
                 grid.addView(cell, android.widget.GridLayout.LayoutParams(
-                    android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED),
                     android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f),
-                    0,
-                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                ))
+                    android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED)
+                ).apply {
+                    width = 0
+                    height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                })
             }
             card.addView(grid)
             root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
