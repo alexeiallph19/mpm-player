@@ -742,7 +742,6 @@ class PlayerActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             setTextColor(0xFFECECEC.toInt())
             setPadding(dp(12), dp(4), dp(4), dp(4))
-            setOnClickListener { (root.parent as? android.view.ViewGroup)?.let { } }
         }
         header.addView(close)
         root.addView(header)
