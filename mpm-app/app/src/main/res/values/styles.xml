@@ -10,6 +10,7 @@
         <item name="colorControlHighlight">#33FFFFFF</item>
         <item name="colorOnSecondary">#080808</item>
         <item name="android:fontFamily">sans</item>
+        <item name="android:textColor">#F2F2F2</item>
         <item name="android:textColorPrimary">#F2F2F2</item>
         <item name="android:textColorSecondary">#A0A0A0</item>
         <item name="android:colorBackground">#101010</item>
@@ -22,12 +23,15 @@
         <item name="android:alertDialogTheme">@style/MPMAlertDialogTheme</item>
     </style>
 
-    <style name="MPMAlertDialogTheme" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+    <style name="MPMAlertDialogTheme" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="colorBackgroundFloating">#191919</item>
         <item name="android:colorBackground">#191919</item>
         <item name="android:windowBackground">#191919</item>
         <item name="android:textColorPrimary">#F2F2F2</item>
         <item name="android:textColorSecondary">#A0A0A0</item>
         <item name="colorAccent">#F2F2F2</item>
+        <item name="android:colorAccent">#F2F2F2</item>
+        <item name="colorControlNormal">#D0D0D0</item>
         <item name="colorControlActivated">#F2F2F2</item>
     </style>
 </resources>
