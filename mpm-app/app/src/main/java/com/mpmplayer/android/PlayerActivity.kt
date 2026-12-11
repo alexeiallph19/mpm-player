@@ -3,6 +3,7 @@ package com.mpmplayer.android
 import android.content.ContentValues
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -51,11 +52,34 @@ class PlayerActivity : AppCompatActivity() {
     private var lastSurfaceTapAt = 0L
     private var previewImage: ImageView? = null
     private var previewSecond = Int.MIN_VALUE
+    private var lastPreviewTarget = Int.MIN_VALUE
+    @Volatile private var previewDirection = 1
+    private var previewRetriever: MediaMetadataRetriever? = null
     private val previewRequestToken = AtomicInteger(0)
     private val previewExecutor = Executors.newSingleThreadExecutor()
     private val captureExecutor = Executors.newSingleThreadExecutor()
     private val previewCache = object : LruCache<Int, Bitmap>(12 * 1024) {
         override fun sizeOf(key: Int, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+    }
+    private val previewCacheDir: java.io.File by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        val identity = buildString {
+            append(mediaUri.toString())
+            try {
+                contentResolver.query(mediaUri, arrayOf(OpenableColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED),
+                    null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        val modifiedIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+                        if (sizeIndex >= 0) append(":size=").append(cursor.getString(sizeIndex))
+                        if (modifiedIndex >= 0) append(":modified=").append(cursor.getString(modifiedIndex))
+                    }
+                }
+            } catch (_: Exception) { }
+        }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(identity.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        java.io.File(cacheDir, "mpm-seek-previews/$digest").apply { mkdirs() }
     }
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
@@ -335,6 +359,7 @@ class PlayerActivity : AppCompatActivity() {
         try {
             Log.i("MPMPlayer", "Renderizador listo; iniciando carga del archivo")
             MpmEngine.loadUri(this, mediaUri)
+            prepareSeekPreviewSource()
             recordPlaybackHistory()
             handler.post(updater)
         } catch (error: Exception) {
@@ -970,10 +995,58 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    private fun prepareSeekPreviewSource() {
+        previewExecutor.execute {
+            if (previewRetriever != null) return@execute
+            try {
+                val retriever = MediaMetadataRetriever()
+                retriever.setDataSource(this, mediaUri)
+                previewRetriever = retriever
+            } catch (error: Exception) {
+                Log.w("MPMPlayer", "No se pudo preparar el lector de miniaturas", error)
+            }
+        }
+    }
+
+    private fun cachedSeekPreview(target: Int): Bitmap? {
+        previewCache.get(target)?.let { return it }
+        val file = java.io.File(previewCacheDir, "$target.jpg")
+        if (!file.isFile || file.length() <= 0L) return null
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+        previewCache.put(target, bitmap)
+        return bitmap
+    }
+
+    private fun saveSeekPreview(target: Int, bitmap: Bitmap) {
+        previewCache.put(target, bitmap)
+        val file = java.io.File(previewCacheDir, "$target.jpg")
+        try {
+            java.io.FileOutputStream(file).use { output ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)
+                output.flush()
+            }
+        } catch (error: Exception) {
+            Log.w("MPMPlayer", "No se pudo guardar la miniatura de $target s", error)
+        }
+    }
+
+    private fun extractSeekPreview(target: Int, width: Int, height: Int): Bitmap? {
+        val retriever = previewRetriever ?: MediaMetadataRetriever().also {
+            it.setDataSource(this, mediaUri)
+            previewRetriever = it
+        }
+        val frame = retriever.getFrameAtTime(
+            target * 1_000_000L,
+            MediaMetadataRetriever.OPTION_CLOSEST
+        ) ?: return null
+        val scaled = Bitmap.createScaledBitmap(frame, width, height, true)
+        if (scaled !== frame) frame.recycle()
+        return scaled
+    }
+
     private fun requestSeekPreview(seconds: Int) {
         val image = previewImage ?: return
         val target = seconds.coerceAtLeast(0)
-        val cached = previewCache.get(target)
         position.text = time(target.toDouble())
         val location = IntArray(2)
         seek.getLocationOnScreen(location)
@@ -985,6 +1058,8 @@ class PlayerActivity : AppCompatActivity() {
         val centerX = location[0] - rootLocation[0] + (seek.width * fraction).toInt()
         image.x = (centerX - width / 2).coerceIn(0, (playerRoot.width - width).coerceAtLeast(0)).toFloat()
         image.y = (location[1] - rootLocation[1] - height - dp(12)).coerceAtLeast(dp(4)).toFloat()
+
+        val cached = cachedSeekPreview(target)
         if (cached != null) {
             image.setImageBitmap(cached)
             image.visibility = View.VISIBLE
@@ -992,30 +1067,42 @@ class PlayerActivity : AppCompatActivity() {
             return
         }
         if (previewSecond == target) return
+        if (lastPreviewTarget != Int.MIN_VALUE && target != lastPreviewTarget) {
+            previewDirection = if (target > lastPreviewTarget) 1 else -1
+        }
+        lastPreviewTarget = target
         previewSecond = target
         val token = previewRequestToken.incrementAndGet()
         previewExecutor.execute {
-            if (token != previewRequestToken.get()) return@execute
-            var retriever: MediaMetadataRetriever? = null
+            if (token != previewRequestToken.get() || isFinishing || isDestroyed) return@execute
             try {
-                retriever = MediaMetadataRetriever()
-                retriever.setDataSource(this, mediaUri)
-                val frame = retriever.getFrameAtTime(target * 1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                if (frame != null) {
-                    val scaled = Bitmap.createScaledBitmap(frame, width, height, true)
-                    if (scaled !== frame) frame.recycle()
-                    previewCache.put(target, scaled)
+                val bitmap = cachedSeekPreview(target) ?: extractSeekPreview(target, width, height)?.also {
+                    saveSeekPreview(target, it)
+                }
+                if (bitmap != null) {
                     runOnUiThread {
-                        if (!isFinishing && !isDestroyed && seeking && previewSecond == target && token == previewRequestToken.get()) {
-                            image.setImageBitmap(scaled)
+                        if (!isFinishing && !isDestroyed && seeking &&
+                            previewSecond == target && token == previewRequestToken.get()) {
+                            image.setImageBitmap(bitmap)
                             image.visibility = View.VISIBLE
+                        }
+                    }
+
+                    // Decode one thumbnail ahead in the direction of travel. If the
+                    // finger reaches it next, it is already in memory or on disk.
+                    val ahead = target + previewDirection
+                    if (token == previewRequestToken.get() && ahead >= 0 && ahead <= seek.max &&
+                        cachedSeekPreview(ahead) == null) {
+                        val next = extractSeekPreview(ahead, width, height)
+                        if (next != null && token == previewRequestToken.get()) {
+                            saveSeekPreview(ahead, next)
+                        } else if (next != null) {
+                            next.recycle()
                         }
                     }
                 }
             } catch (error: Exception) {
                 Log.w("MPMPlayer", "No se pudo extraer la vista previa en $target s", error)
-            } finally {
-                try { retriever?.release() } catch (_: Exception) {}
             }
         }
     }
@@ -1243,7 +1330,11 @@ class PlayerActivity : AppCompatActivity() {
         handler.removeCallbacks(updater)
         sleepTimer?.let { handler.removeCallbacks(it) }
         previewRequestToken.incrementAndGet()
-        previewExecutor.shutdownNow()
+        previewExecutor.execute {
+            try { previewRetriever?.release() } catch (_: Exception) { }
+            previewRetriever = null
+        }
+        previewExecutor.shutdown()
         captureExecutor.shutdown()
         if (initialized) {
             try {
