@@ -6,7 +6,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
+import androidx.appcompat.widget.SwitchCompat
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
@@ -57,7 +57,7 @@ class SettingsActivity : AppCompatActivity() {
             background = GradientDrawable().apply {
                 setColor(0xFF151515.toInt())
                 setStroke(dp(1), 0xFF2D2D2D.toInt())
-                cornerRadius = dp(3).toFloat()
+                cornerRadius = dp(5).toFloat()
             }
             setOnClickListener {
                 val values = intArrayOf(5, 10, 15, 30, 60)
@@ -128,7 +128,7 @@ class SettingsActivity : AppCompatActivity() {
             setPadding(0, dp(4), 0, 0)
         })
         row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(Switch(this).apply {
+        row.addView(SwitchCompat(this).apply {
             isChecked = prefs.getBoolean(key, default)
             setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
         })
