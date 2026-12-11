@@ -116,15 +116,15 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
           echo "$BADGING" | grep -F "package: name='com.mpmplayer.android'"
-          echo "$BADGING" | grep -F "versionCode='94'"
-          echo "$BADGING" | grep -F "versionName='0.8.2'"
+          echo "$BADGING" | grep -F "versionCode='95'"
+          echo "$BADGING" | grep -F "versionName='0.9.0'"
           unzip -l "$APK" | grep -F "lib/${{ matrix.abi }}/libmpv.so"
           unzip -l "$APK" | grep -F "lib/${{ matrix.abi }}/libc++_shared.so"
 
       - name: Upload signed ABI APK
         uses: actions/upload-artifact@v7
         with:
-          name: MPM-Player-0.8.2-${{ matrix.abi }}-signed
+          name: MPM-Player-0.9.0-${{ matrix.abi }}-signed
           path: mpm-app/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
