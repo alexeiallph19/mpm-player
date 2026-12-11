@@ -1,17 +1,33 @@
 <resources>
     <style name="MPMTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">#111111</item>
-        <item name="colorPrimaryVariant">#000000</item>
+        <item name="colorPrimary">#171717</item>
+        <item name="colorPrimaryDark">#080808</item>
+        <item name="colorPrimaryVariant">#080808</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSecondary">#FFFFFF</item>
-        <item name="colorAccent">#FFFFFF</item>
-        <item name="colorControlActivated">#FFFFFF</item>
-        <item name="colorControlHighlight">#55FFFFFF</item>
-        <item name="colorOnSecondary">#000000</item>
+        <item name="colorSecondary">#EAEAEA</item>
+        <item name="colorAccent">#EAEAEA</item>
+        <item name="colorControlActivated">#EAEAEA</item>
+        <item name="colorControlHighlight">#33FFFFFF</item>
+        <item name="colorOnSecondary">#080808</item>
         <item name="android:fontFamily">sans</item>
+        <item name="android:textColorPrimary">#F2F2F2</item>
+        <item name="android:textColorSecondary">#A0A0A0</item>
+        <item name="android:colorBackground">#101010</item>
+        <item name="android:windowBackground">#090909</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#000000</item>
-        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:statusBarColor">#090909</item>
+        <item name="android:navigationBarColor">#090909</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="alertDialogTheme">@style/MPMAlertDialogTheme</item>
+        <item name="android:alertDialogTheme">@style/MPMAlertDialogTheme</item>
+    </style>
+
+    <style name="MPMAlertDialogTheme" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+        <item name="android:colorBackground">#191919</item>
+        <item name="android:windowBackground">#191919</item>
+        <item name="android:textColorPrimary">#F2F2F2</item>
+        <item name="android:textColorSecondary">#A0A0A0</item>
+        <item name="colorAccent">#F2F2F2</item>
+        <item name="colorControlActivated">#F2F2F2</item>
     </style>
 </resources>
