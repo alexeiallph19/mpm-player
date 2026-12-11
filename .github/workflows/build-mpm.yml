@@ -1,4 +1,5 @@
 name: Build MPM Player signed release
+# Keep release checks aligned with the app version in mpm-app/app/build.gradle
 
 on:
   workflow_dispatch:
