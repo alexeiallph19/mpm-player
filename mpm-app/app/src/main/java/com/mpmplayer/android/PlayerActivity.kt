@@ -763,7 +763,7 @@ class PlayerActivity : AppCompatActivity() {
                 textSize = 9f
                 letterSpacing = 0.09f
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-                setTextColor(0xFFFF8738.toInt())
+                setTextColor(0xFFBDBDBD.toInt())
                 setPadding(0, 0, 0, dp(5))
             })
             val grid = android.widget.GridLayout(this).apply { columnCount = 2 }
@@ -817,7 +817,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showPlaybackTools() {
-        val items = arrayOf("Velocidad", "Repetición A-B", "Repetir archivo", "Temporizador", "Reanudar al abrir")
+        val items = arrayOf("Velocidad", "Repetición A-B", "Repetir archivo", "Temporizador", "Reanudar al abrir", "Fotograma siguiente", "Fotograma anterior", "Capturar fotograma")
         AlertDialog.Builder(this).setTitle("REPRODUCCIÓN").setItems(items) { _, which ->
             when (which) {
                 0 -> showPlaybackSpeed()
@@ -848,6 +848,9 @@ class PlayerActivity : AppCompatActivity() {
                     prefs.edit().putBoolean("resume", enabled).apply()
                     android.widget.Toast.makeText(this, if (enabled) "Reanudar activado" else "Reanudar desactivado", android.widget.Toast.LENGTH_SHORT).show()
                 }
+                5 -> MpmEngine.command(arrayOf("frame-step"))
+                6 -> MpmEngine.command(arrayOf("frame-back-step"))
+                7 -> captureFrame()
             }
         }.show()
     }
@@ -869,23 +872,109 @@ class PlayerActivity : AppCompatActivity() {
             }.show()
     }
 
+    private fun captureFrame() {
+        try {
+            val folder = java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES), "MPM Player")
+            if (!folder.exists() && !folder.mkdirs()) throw IllegalStateException("No se pudo crear la carpeta de capturas")
+            val file = java.io.File(folder, "MPM-${System.currentTimeMillis()}.png")
+            MpmEngine.command(arrayOf("screenshot-to-file", file.absolutePath, "video"))
+            android.widget.Toast.makeText(this, "Captura guardada en Android/data/com.mpmplayer.android/files/Pictures/MPM Player", android.widget.Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            android.widget.Toast.makeText(this, "No se pudo capturar: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showEqualizer() {
+        val frequencies = intArrayOf(60, 230, 910, 3600, 14000)
+        val names = arrayOf("Graves · 60 Hz", "Bajos medios · 230 Hz", "Medios · 910 Hz", "Agudos medios · 3.6 kHz", "Agudos · 14 kHz")
+        val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        val gains = frequencies.indices.map { prefs.getInt("eq_band_${it}", 0).coerceIn(-12, 12) }.toMutableList()
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        fun applyBands() {
+            try {
+                if (gains.all { it == 0 }) {
+                    MpmEngine.command(arrayOf("af", "clr"))
+                } else {
+                    val filters = frequencies.indices.joinToString(",") { i ->
+                        "equalizer=f=${frequencies[i]}:t=q:w=1:g=${gains[i]}"
+                    }
+                    MpmEngine.command(arrayOf("af", "set", filters))
+                }
+                prefs.edit().apply {
+                    gains.forEachIndexed { i, gain -> putInt("eq_band_${i}", gain) }
+                }.apply()
+            } catch (error: Exception) {
+                android.widget.Toast.makeText(this@PlayerActivity, "El ecualizador no está disponible: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        frequencies.indices.forEach { i ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(5), 0, dp(5))
+            }
+            val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            header.addView(TextView(this).apply {
+                text = names[i]
+                textSize = 11f
+                setTextColor(0xFFEAEAEA.toInt())
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            val value = TextView(this).apply {
+                text = "${gains[i]} dB"
+                textSize = 11f
+                setTextColor(0xFFFFFFFF.toInt())
+            }
+            header.addView(value)
+            row.addView(header)
+            row.addView(SeekBar(this).apply {
+                max = 24
+                progress = gains[i] + 12
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        if (!fromUser) return
+                        gains[i] = progress - 12
+                        value.text = "${gains[i]} dB"
+                        applyBands()
+                    }
+                    override fun onStartTrackingTouch(bar: SeekBar?) {}
+                    override fun onStopTrackingTouch(bar: SeekBar?) {}
+                })
+            })
+            layout.addView(row)
+        }
+        AlertDialog.Builder(this).setTitle("ECUALIZADOR · 5 BANDAS")
+            .setView(layout)
+            .setNeutralButton("Restablecer") { _, _ ->
+                gains.indices.forEach { gains[it] = 0 }
+                prefs.edit().apply { gains.indices.forEach { putInt("eq_band_${it}", 0) } }.apply()
+                try { MpmEngine.command(arrayOf("af", "clr")) } catch (_: Exception) {}
+            }
+            .setPositiveButton("Listo", null)
+            .show()
+    }
+
     private fun showAudioTools() {
-        val options = arrayOf("Audio −0.1 s", "Audio +0.1 s", "Volumen máximo 125%", "Volumen máximo 150%", "Volumen máximo 200%", "Canales automáticos", "Estéreo", "5.1")
+        val options = arrayOf("Ecualizador de 5 bandas", "Audio −0.1 s", "Audio +0.1 s", "Volumen máximo 125%", "Volumen máximo 150%", "Volumen máximo 200%", "Canales automáticos", "Estéreo", "5.1")
         AlertDialog.Builder(this).setTitle("AUDIO").setItems(options) { _, which ->
             when (which) {
-                0, 1 -> {
+                0 -> showEqualizer()
+                1, 2 -> {
                     val current = MpmEngine.getPropertyDouble("audio-delay") ?: 0.0
-                    MpmEngine.setPropertyDouble("audio-delay", (current + if (which == 0) -0.1 else 0.1).coerceIn(-10.0, 10.0))
+                    val next = (current + if (which == 1) -0.1 else 0.1).coerceIn(-10.0, 10.0)
+                    MpmEngine.setPropertyDouble("audio-delay", next)
+                    android.widget.Toast.makeText(this, String.format(Locale.US, "Sincronización de audio: %.1f s", next), android.widget.Toast.LENGTH_SHORT).show()
                 }
-                2, 3, 4 -> {
-                    val level = doubleArrayOf(125.0, 150.0, 200.0)[which - 2]
+                3, 4, 5 -> {
+                    val level = doubleArrayOf(125.0, 150.0, 200.0)[which - 3]
                     MpmEngine.command(arrayOf("set", "volume-max", level.toString()))
                     MpmEngine.setPropertyDouble("volume", level)
                     android.widget.Toast.makeText(this, "Volumen: " + level.toInt() + "%", android.widget.Toast.LENGTH_SHORT).show()
                 }
-                5 -> MpmEngine.setPropertyString("audio-channels", "auto")
-                6 -> MpmEngine.setPropertyString("audio-channels", "stereo")
-                7 -> MpmEngine.setPropertyString("audio-channels", "5.1")
+                6 -> MpmEngine.setPropertyString("audio-channels", "auto")
+                7 -> MpmEngine.setPropertyString("audio-channels", "stereo")
+                8 -> MpmEngine.setPropertyString("audio-channels", "5.1")
             }
         }.show()
     }
