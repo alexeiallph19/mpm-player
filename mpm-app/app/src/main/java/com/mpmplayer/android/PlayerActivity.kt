@@ -58,6 +58,7 @@ class PlayerActivity : AppCompatActivity() {
     private var topBarView: View? = null
     private var centerControlsView: View? = null
     private var captureButtonView: View? = null
+    private val seekStepLabels = mutableListOf<TextView>()
     private var pipControlsWereVisible = true
     private val scrubSeekLock = Any()
     private var pendingScrubTarget: Int? = null
@@ -287,13 +288,20 @@ class PlayerActivity : AppCompatActivity() {
                     setTextColor(0xFFF5F5F5.toInt())
                     setShadowLayer(dp(5).toFloat(), 0f, 1f, 0x99000000.toInt())
                 }, LinearLayout.LayoutParams(dp(58), dp(38)))
-                addView(TextView(this@PlayerActivity).apply {
+                val stepLabel = TextView(this@PlayerActivity).apply {
                     text = labelText
                     textSize = 10f
                     gravity = Gravity.CENTER
                     setTextColor(0xFFE0E0E0.toInt())
-                })
-                setOnClickListener { MpmEngine.command(arrayOf("seek", seconds, "relative")) }
+                }
+                seekStepLabels.add(stepLabel)
+                addView(stepLabel)
+                setOnClickListener {
+                    val currentStep = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+                        .getInt("seek_seconds", 10).coerceIn(5, 60)
+                    val direction = if (seconds.startsWith("-")) -currentStep else currentStep
+                    MpmEngine.command(arrayOf("seek", direction.toString(), "relative"))
+                }
             }
         val seekStep = getSharedPreferences("mpm_settings", MODE_PRIVATE).getInt("seek_seconds", 10).coerceIn(5, 60)
         center.addView(skipControl("⟲", seekStep.toString() + " s", (-seekStep).toString()),
@@ -1371,6 +1379,7 @@ class PlayerActivity : AppCompatActivity() {
                         .setSingleChoiceItems(arrayOf("5 segundos", "10 segundos", "15 segundos", "30 segundos", "60 segundos"),
                             values.indexOf(current).coerceAtLeast(0)) { dialog, selected ->
                             prefs.edit().putInt("seek_seconds", values[selected]).apply()
+                            seekStepLabels.forEach { it.text = values[selected].toString() + " s" }
                             dialog.dismiss()
                         }.setNegativeButton("Cerrar", null).show()
                 }
