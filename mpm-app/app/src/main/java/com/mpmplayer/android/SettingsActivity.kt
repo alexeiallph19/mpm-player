@@ -48,7 +48,9 @@ class SettingsActivity : AppCompatActivity() {
             setPadding(0, dp(3), 0, dp(8))
         })
         heading(page, "INTERFAZ Y GESTOS")
-        page.addView(toggleRow("Gestos de doble toque", "Toca dos veces a un lado del vídeo para avanzar o retroceder 10 segundos.", "gestures", true, prefs))
+        page.addView(toggleRow("Gestos de doble toque", "Toca dos veces a un lado del vídeo para avanzar o retroceder.", "gestures", true, prefs))
+        page.addView(toggleRow("Gestos de brillo y volumen", "Desliza verticalmente a la izquierda para brillo y a la derecha para volumen.", "vertical_gestures", true, prefs))
+        page.addView(toggleRow("Entrar automáticamente en PiP", "Al salir de la app, mantener el vídeo en una ventana flotante.", "pip_auto", false, prefs))
         page.addView(TextView(this).apply {
             text = "Intervalo de avance y retroceso: " + prefs.getInt("seek_seconds", 10) + " segundos   ›"
             textSize = 12f
@@ -76,7 +78,7 @@ class SettingsActivity : AppCompatActivity() {
         page.addView(toggleRow("Giro automático", "Permitir cambiar entre las orientaciones compatibles.", "rotate", true, prefs))
         heading(page, "ACERCA DE")
         page.addView(TextView(this).apply {
-            text = "MPM Player 0.8.2\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
+            text = "MPM Player 0.9.4\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
             textSize = 12f
             setLineSpacing(dp(5).toFloat(), 1f)
             setTextColor(0xFF9A9A9A.toInt())

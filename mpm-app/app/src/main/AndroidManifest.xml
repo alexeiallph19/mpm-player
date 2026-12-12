@@ -14,7 +14,7 @@
         android:roundIcon="@drawable/mpm_icon"
         android:usesCleartextTraffic="false">
         <activity android:name=".SettingsActivity" android:exported="false" />
-        <activity android:name=".PlayerActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:screenOrientation="unspecified" android:exported="false" />
+        <activity android:name=".PlayerActivity" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" android:screenOrientation="unspecified" android:supportsPictureInPicture="true" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

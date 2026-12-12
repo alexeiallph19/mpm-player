@@ -2,16 +2,21 @@ package com.mpmplayer.android
 
 import android.content.ContentValues
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.app.PictureInPictureParams
+import android.media.AudioManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.provider.MediaStore
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Environment
 import android.view.Gravity
 import android.view.View
 import android.util.Log
+import android.util.Rational
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -45,6 +50,15 @@ class PlayerActivity : AppCompatActivity() {
     private var controlsLocked = false
     private var sleepTimer: Runnable? = null
     private var lastSurfaceTapAt = 0L
+    private var gestureStartX = 0f
+    private var gestureStartY = 0f
+    private var gestureStartBrightness = 0.5f
+    private var gestureStartVolume = 0
+    private var gestureMode = 0
+    private var gestureValue = 0
+    private var topBarView: View? = null
+    private var centerControlsView: View? = null
+    private var pipControlsWereVisible = true
     private val scrubSeekLock = Any()
     private var pendingScrubTarget: Int? = null
     private var scrubSeekWorkerRunning = false
@@ -122,21 +136,75 @@ class PlayerActivity : AppCompatActivity() {
         })
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         surface.setOnTouchListener { _, event ->
-            if (event.action == android.view.MotionEvent.ACTION_UP &&
-                getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("gestures", true)) {
-                val now = System.currentTimeMillis()
-                if (now - lastSurfaceTapAt in 1..320) {
-                    val step = getSharedPreferences("mpm_settings", MODE_PRIVATE).getInt("seek_seconds", 10).coerceIn(5, 60)
-                    val direction = if (event.x < surface.width / 2f) -step else step
-                    MpmEngine.command(arrayOf("seek", direction.toString(), "relative"))
-                    android.widget.Toast.makeText(this, (if (direction < 0) "−" else "+") + step + " s", android.widget.Toast.LENGTH_SHORT).show()
-                    lastSurfaceTapAt = 0L
+            val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+            val doubleTapEnabled = prefs.getBoolean("gestures", true)
+            val verticalGesturesEnabled = prefs.getBoolean("vertical_gestures", true)
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    gestureStartX = event.x
+                    gestureStartY = event.y
+                    gestureStartBrightness = window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f
+                    val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                    gestureStartVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    gestureMode = 0
                     true
-                } else {
-                    lastSurfaceTapAt = now
-                    false
                 }
-            } else false
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - gestureStartX
+                    val dy = event.y - gestureStartY
+                    if (gestureMode == 0 && verticalGesturesEnabled &&
+                        kotlin.math.abs(dy) > dp(14) && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.15f) {
+                        gestureMode = if (gestureStartX < surface.width / 2f) 1 else 2
+                    }
+                    if (gestureMode != 0) {
+                        val fraction = ((gestureStartY - event.y) / surface.height.coerceAtLeast(1)) * 1.35f
+                        if (gestureMode == 1) {
+                            val brightness = (gestureStartBrightness + fraction).coerceIn(0.05f, 1f)
+                            val attributes = window.attributes
+                            attributes.screenBrightness = brightness
+                            window.attributes = attributes
+                            gestureValue = (brightness * 100).toInt()
+                        } else {
+                            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                            val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                            val next = (gestureStartVolume + (fraction * maxVolume).toInt()).coerceIn(0, maxVolume)
+                            audio.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
+                            gestureValue = (next * 100f / maxVolume).toInt()
+                        }
+                    }
+                    gestureMode != 0
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (gestureMode != 0) {
+                        android.widget.Toast.makeText(
+                            this,
+                            (if (gestureMode == 1) "Brillo: " else "Volumen: ") + gestureValue + "%",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        gestureMode = 0
+                        lastSurfaceTapAt = 0L
+                        true
+                    } else {
+                        val now = System.currentTimeMillis()
+                        if (doubleTapEnabled && now - lastSurfaceTapAt in 1..320) {
+                            val step = prefs.getInt("seek_seconds", 10).coerceIn(5, 60)
+                            val direction = if (event.x < surface.width / 2f) -step else step
+                            MpmEngine.command(arrayOf("seek", direction.toString(), "relative"))
+                            android.widget.Toast.makeText(this, (if (direction < 0) "−" else "+") + step + " s", android.widget.Toast.LENGTH_SHORT).show()
+                            lastSurfaceTapAt = 0L
+                        } else {
+                            lastSurfaceTapAt = if (doubleTapEnabled) now else 0L
+                            root.performClick()
+                        }
+                        true
+                    }
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    gestureMode = 0
+                    true
+                }
+                else -> gestureMode != 0
+            }
         }
 
         fun panelBackground(top: Int, bottom: Int, radius: Float) =
@@ -300,6 +368,8 @@ class PlayerActivity : AppCompatActivity() {
         root.addView(controls, bottomParams)
 
         title.text = resolveMediaTitle()
+        topBarView = topBar
+        centerControlsView = center
         var controlsVisible = true
         root.setOnClickListener {
             if (controlsLocked) {
@@ -714,7 +784,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun showPlayerMenu() {
         val items = arrayOf("Reproducción", "Audio", "Subtítulos", "Vídeo", "Interfaz",
             "Información del archivo", if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos",
-            "Configuración general", "Salir")
+            "Marcadores", "Configuración general", "Salir")
         AlertDialog.Builder(this).setTitle("MPM Player").setItems(items) { _, which ->
             when (which) {
                 0 -> showPlaybackTools()
@@ -724,10 +794,44 @@ class PlayerActivity : AppCompatActivity() {
                 4 -> showInterfaceTools()
                 5 -> showMediaInfo()
                 6 -> toggleFavorite()
-                7 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
-                8 -> finish()
+                7 -> showBookmarks()
+                8 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                9 -> finish()
             }
         }.show()
+    }
+
+
+    private fun showBookmarks() {
+        val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        val key = "bookmarks:${mediaUri}"
+        fun readBookmarks(): MutableList<Int> = prefs.getString(key, "").orEmpty()
+            .split("\n").mapNotNull { it.toIntOrNull() }.filter { it >= 0 }.toMutableList()
+        val saved = readBookmarks()
+        val labels = saved.mapIndexed { index, seconds -> "${time(seconds.toDouble())}  ·  Marcador ${index + 1}" }.toTypedArray()
+        val builder = AlertDialog.Builder(this).setTitle("MARCADORES")
+        if (labels.isEmpty()) {
+            builder.setMessage("Todavía no hay marcadores para este archivo.")
+        } else {
+            builder.setItems(labels) { _, which ->
+                val target = saved.getOrNull(which) ?: return@setItems
+                MpmEngine.command(arrayOf("seek", target.toString(), "absolute"))
+            }
+        }
+        builder.setPositiveButton("Añadir aquí") { _, _ ->
+            val current = (MpmEngine.getPropertyDouble("time-pos") ?: 0.0).toInt().coerceAtLeast(0)
+            val updated = readBookmarks()
+            if (updated.none { kotlin.math.abs(it - current) < 3 }) updated.add(current)
+            prefs.edit().putString(key, updated.sorted().joinToString("\n")).apply()
+            android.widget.Toast.makeText(this, "Marcador guardado en ${time(current.toDouble())}", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        if (saved.isNotEmpty()) {
+            builder.setNeutralButton("Borrar todos") { _, _ ->
+                prefs.edit().remove(key).apply()
+                android.widget.Toast.makeText(this, "Marcadores eliminados", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        builder.setNegativeButton("Cerrar", null).show()
     }
 
     private fun showMediaInfo() {
@@ -991,9 +1095,9 @@ class PlayerActivity : AppCompatActivity() {
                 Log.w("MPMPlayer", "No se pudo actualizar el fotograma durante el desplazamiento", error)
             }
 
-            // Cap seek dispatch to about 14 updates per second; newer targets replace stale ones.
+            // Slightly increase preview update frequency; stale targets are still coalesced.
             try {
-                Thread.sleep(70L)
+                Thread.sleep(55L)
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
                 synchronized(scrubSeekLock) { scrubSeekWorkerRunning = false }
@@ -1153,7 +1257,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showInterfaceTools() {
-        val options = arrayOf(if (controlsLocked) "Desbloquear controles" else "Bloquear controles", "Mostrar controles", "Pantalla completa", "Mantener pantalla encendida")
+        val options = arrayOf(if (controlsLocked) "Desbloquear controles" else "Bloquear controles", "Mostrar controles", "Pantalla completa", "Mantener pantalla encendida", "Imagen en imagen")
         AlertDialog.Builder(this).setTitle("INTERFAZ").setItems(options) { _, which ->
             when (which) {
                 0 -> {
@@ -1172,6 +1276,7 @@ class PlayerActivity : AppCompatActivity() {
                     if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
+                4 -> enterPlayerPictureInPicture()
             }
         }.show()
     }
@@ -1205,6 +1310,48 @@ class PlayerActivity : AppCompatActivity() {
         return String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
     }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+
+    private fun enterPlayerPictureInPicture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            android.widget.Toast.makeText(this, "Este dispositivo no admite imagen en imagen.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val width = MpmEngine.getPropertyInt("video-params/w") ?: 16
+            val height = MpmEngine.getPropertyInt("video-params/h") ?: 9
+            val safeWidth = width.coerceIn(1, 2400)
+            val safeHeight = height.coerceIn(1, 2400)
+            val ratio = if (safeWidth.toFloat() / safeHeight.toFloat() in 0.42f..2.39f)
+                Rational(safeWidth, safeHeight) else Rational(16, 9)
+            enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(ratio).build())
+        } catch (error: Exception) {
+            android.widget.Toast.makeText(this, "No se pudo activar imagen en imagen: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (isInPictureInPictureMode) {
+            pipControlsWereVisible = controls.visibility == View.VISIBLE
+            closeTrackOverlay()
+            controls.visibility = View.GONE
+            topBarView?.visibility = View.GONE
+            centerControlsView?.visibility = View.GONE
+        } else {
+            controls.visibility = if (pipControlsWereVisible) View.VISIBLE else View.GONE
+            topBarView?.visibility = if (pipControlsWereVisible) View.VISIBLE else View.GONE
+            centerControlsView?.visibility = if (pipControlsWereVisible) View.VISIBLE else View.GONE
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("pip_auto", false)) {
+            enterPlayerPictureInPicture()
+        }
+    }
 
     override fun onResume() {
         super.onResume()
