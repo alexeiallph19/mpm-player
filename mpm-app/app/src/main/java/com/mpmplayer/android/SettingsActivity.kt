@@ -51,6 +51,22 @@ class SettingsActivity : AppCompatActivity() {
         page.addView(toggleRow("Gestos de doble toque", "Toca dos veces a un lado del vídeo para avanzar o retroceder.", "gestures", true, prefs))
         page.addView(toggleRow("Gesto de brillo (lado izquierdo)", "Desliza verticalmente en el lado izquierdo del vídeo para ajustar el brillo.", "brightness_gesture", true, prefs))
         page.addView(toggleRow("Gesto de volumen (lado derecho)", "Desliza verticalmente en el lado derecho del vídeo para ajustar el volumen.", "volume_gesture", true, prefs))
+        page.addView(toggleRow("Indicador visual de gestos", "Mostrar el nivel de brillo o volumen mientras deslizas.", "gesture_hud", true, prefs))
+        page.addView(TextView(this).apply {
+            text = "Sensibilidad de los gestos: " + prefs.getInt("gesture_sensitivity", 100) + "%   ›"
+            textSize = 12f; setTextColor(0xFFEAEAEA.toInt()); setPadding(dp(13), dp(16), dp(13), dp(16))
+            background = GradientDrawable().apply { setColor(0xFF151515.toInt()); setStroke(dp(1), 0xFF2D2D2D.toInt()); cornerRadius = dp(5).toFloat() }
+            setOnClickListener {
+                val levels = intArrayOf(50, 75, 100, 125, 150, 175, 200)
+                val labels = levels.map { "$it%" }.toTypedArray()
+                androidx.appcompat.app.AlertDialog.Builder(this@SettingsActivity).setTitle("Sensibilidad de gestos")
+                    .setSingleChoiceItems(labels, levels.indexOf(prefs.getInt("gesture_sensitivity", 100)).coerceAtLeast(0)) { dialog, which ->
+                        prefs.edit().putInt("gesture_sensitivity", levels[which]).apply()
+                        text = "Sensibilidad de los gestos: " + levels[which] + "%   ›"
+                        dialog.dismiss()
+                    }.setNegativeButton("Cancelar", null).show()
+            }
+        })
         page.addView(toggleRow("Entrar automáticamente en PiP", "Al salir de la app, mantener el vídeo en una ventana flotante.", "pip_auto", false, prefs))
         page.addView(TextView(this).apply {
             text = "Intervalo de avance y retroceso: " + prefs.getInt("seek_seconds", 10) + " segundos   ›"
@@ -79,7 +95,7 @@ class SettingsActivity : AppCompatActivity() {
         page.addView(toggleRow("Giro automático", "Permitir cambiar entre las orientaciones compatibles.", "rotate", true, prefs))
         heading(page, "ACERCA DE")
         page.addView(TextView(this).apply {
-            text = "MPM Player 0.9.4\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
+            text = "MPM Player 0.9.5\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
             textSize = 12f
             setLineSpacing(dp(5).toFloat(), 1f)
             setTextColor(0xFF9A9A9A.toInt())

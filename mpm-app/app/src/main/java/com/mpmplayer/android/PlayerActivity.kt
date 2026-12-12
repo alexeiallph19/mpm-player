@@ -56,6 +56,8 @@ class PlayerActivity : AppCompatActivity() {
     private var gestureStartVolume = 0
     private var gestureMode = 0
     private var gestureValue = 0
+    private var gestureHud: TextView? = null
+    private var gestureHudHide: Runnable? = null
     private var topBarView: View? = null
     private var centerControlsView: View? = null
     private var pipControlsWereVisible = true
@@ -135,6 +137,14 @@ class PlayerActivity : AppCompatActivity() {
             runOnUiThread { startPlaybackAfterRendererReady() }
         })
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        val gestureIndicator = TextView(this).apply {
+            textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt())
+            setPadding(dp(22), dp(16), dp(22), dp(16))
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xCC101010.toInt()); cornerRadius = dp(10).toFloat(); setStroke(dp(1), 0x55FFFFFF) }
+            visibility = View.GONE; elevation = dp(12).toFloat()
+        }
+        gestureHud = gestureIndicator
+        root.addView(gestureIndicator, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         surface.setOnTouchListener { _, event ->
             val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
             val doubleTapEnabled = prefs.getBoolean("gestures", true)
@@ -163,7 +173,8 @@ class PlayerActivity : AppCompatActivity() {
                         }
                     }
                     if (gestureMode != 0) {
-                        val fraction = ((gestureStartY - event.y) / surface.height.coerceAtLeast(1)) * 1.35f
+                        val sensitivity = prefs.getInt("gesture_sensitivity", 100).coerceIn(50, 200) / 100f
+                        val fraction = ((gestureStartY - event.y) / surface.height.coerceAtLeast(1)) * 1.35f * sensitivity
                         if (gestureMode == 1) {
                             val brightness = (gestureStartBrightness + fraction).coerceIn(0.05f, 1f)
                             val attributes = window.attributes
@@ -177,6 +188,9 @@ class PlayerActivity : AppCompatActivity() {
                             audio.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
                             gestureValue = (next * 100f / maxVolume).toInt()
                         }
+                        gestureIndicator.text = (if (gestureMode == 1) "☼  Brillo" else "◖  Volumen") + "\n" + gestureValue + "%"
+                        gestureIndicator.visibility = if (prefs.getBoolean("gesture_hud", true)) View.VISIBLE else View.GONE
+                        gestureHudHide?.let { handler.removeCallbacks(it) }
                     }
                     gestureMode != 0
                 }
@@ -189,6 +203,9 @@ class PlayerActivity : AppCompatActivity() {
                         ).show()
                         gestureMode = 0
                         lastSurfaceTapAt = 0L
+                        gestureHudHide?.let { handler.removeCallbacks(it) }
+                        gestureHudHide = Runnable { gestureIndicator.visibility = View.GONE }
+                        handler.postDelayed(gestureHudHide!!, 450L)
                         true
                     } else {
                         val now = System.currentTimeMillis()
@@ -207,6 +224,8 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
                     gestureMode = 0
+                    gestureHudHide?.let { handler.removeCallbacks(it) }
+                    gestureIndicator.visibility = View.GONE
                     true
                 }
                 else -> gestureMode != 0
@@ -789,7 +808,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showPlayerMenu() {
         val items = arrayOf("Reproducción", "Audio", "Subtítulos", "Vídeo", "Interfaz",
-            "Información del archivo", if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos",
+            "Estadísticas de reproducción", "Información del archivo", if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos",
             "Marcadores", "Configuración general", "Salir")
         AlertDialog.Builder(this).setTitle("MPM Player").setItems(items) { _, which ->
             when (which) {
@@ -798,11 +817,12 @@ class PlayerActivity : AppCompatActivity() {
                 2 -> showSubtitleTools()
                 3 -> showVideoTools()
                 4 -> showInterfaceTools()
-                5 -> showMediaInfo()
-                6 -> toggleFavorite()
-                7 -> showBookmarks()
-                8 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
-                9 -> finish()
+                5 -> showPlaybackStatistics()
+                6 -> showMediaInfo()
+                7 -> toggleFavorite()
+                8 -> showBookmarks()
+                9 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                10 -> finish()
             }
         }.show()
     }
@@ -840,6 +860,28 @@ class PlayerActivity : AppCompatActivity() {
         builder.setNegativeButton("Cerrar", null).show()
     }
 
+    private fun showPlaybackStatistics() {
+        fun prop(key: String): String = try { MpmEngine.getPropertyString(key)?.takeIf { it.isNotBlank() } ?: "No disponible" } catch (_: Exception) { "No disponible" }
+        fun num(key: String): String = try { MpmEngine.getPropertyDouble(key)?.let { String.format(Locale.US, "%.2f", it) } ?: "No disponible" } catch (_: Exception) { "No disponible" }
+        val width = MpmEngine.getPropertyInt("video-params/w") ?: 0
+        val height = MpmEngine.getPropertyInt("video-params/h") ?: 0
+        val lines = listOf(
+            "Resolución: " + if (width > 0 && height > 0) "${width} × ${height}" else "No disponible",
+            "FPS de origen: " + num("container-fps"),
+            "FPS estimados: " + num("estimated-vf-fps"),
+            "Códec de vídeo: " + prop("video-codec"),
+            "Decodificador: " + prop("hwdec-current"),
+            "Formato de vídeo: " + prop("video-format"),
+            "Códec de audio: " + prop("audio-codec"),
+            "Frecuencia de audio: " + prop("audio-params/samplerate") + " Hz",
+            "Desfase A/V: " + num("avsync") + " s",
+            "Fotogramas perdidos: " + prop("decoder-frame-drop-count")
+        )
+        AlertDialog.Builder(this).setTitle("ESTADÍSTICAS DE REPRODUCCIÓN")
+            .setMessage(lines.joinToString("\n"))
+            .setPositiveButton("Actualizar") { _, _ -> showPlaybackStatistics() }
+            .setNegativeButton("Cerrar", null).show()
+    }
     private fun showMediaInfo() {
         fun prop(name: String, fallback: String = "—"): String =
             MpmEngine.getPropertyString(name)?.takeIf { it.isNotBlank() && it != "N/A" } ?: fallback
@@ -1376,6 +1418,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(updater)
+        gestureHudHide?.let { handler.removeCallbacks(it) }
         sleepTimer?.let { handler.removeCallbacks(it) }
         seeking = false
         synchronized(scrubSeekLock) { pendingScrubTarget = null }
