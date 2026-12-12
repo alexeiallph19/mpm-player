@@ -1339,9 +1339,15 @@ class PlayerActivity : AppCompatActivity() {
                     controls.visibility = if (controlsLocked) View.GONE else View.VISIBLE
                     play.visibility = if (controlsLocked) View.GONE else View.VISIBLE
                     title.visibility = if (controlsLocked) View.GONE else View.VISIBLE
+                    captureButtonView?.visibility = if (!controlsLocked &&
+                        getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("show_capture_button", true))
+                        View.VISIBLE else View.GONE
                     android.widget.Toast.makeText(this, if (controlsLocked) "Controles bloqueados. Toca la pantalla para desbloquear." else "Controles desbloqueados", android.widget.Toast.LENGTH_SHORT).show()
                 }
-                1 -> { controls.visibility = View.VISIBLE; play.visibility = View.VISIBLE; title.visibility = View.VISIBLE }
+                1 -> {
+                    controls.visibility = View.VISIBLE; play.visibility = View.VISIBLE; title.visibility = View.VISIBLE
+                    captureButtonView?.visibility = if (captureEnabled && !controlsLocked) View.VISIBLE else View.GONE
+                }
                 2 -> {
                     val enabled = !captureEnabled
                     prefs.edit().putBoolean("show_capture_button", enabled).apply()
