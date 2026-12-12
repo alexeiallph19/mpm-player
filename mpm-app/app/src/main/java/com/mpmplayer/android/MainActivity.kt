@@ -60,8 +60,21 @@ class MainActivity : AppCompatActivity() {
             intent.data?.let { launchPlayer(it); return }
         }
         if (intent?.action == Intent.ACTION_SEND) {
-            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
-            val candidate = shared?.split(Regex("\\s+"))?.firstOrNull { it.startsWith("https://", true) || it.startsWith("http://", true) }
+            val item = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+            @Suppress("DEPRECATION")
+            val sharedUri = item?.uri ?: intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            if (sharedUri != null) {
+                val mime = intent.type ?: runCatching { contentResolver.getType(sharedUri) }.getOrNull()
+                if (sharedUri.scheme == "http" || sharedUri.scheme == "https" ||
+                    mime?.startsWith("video/") == true || mime?.startsWith("audio/") == true) {
+                    launchPlayer(sharedUri)
+                    return
+                }
+            }
+            val shared = item?.text?.toString() ?: intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+            val candidate = shared?.split(Regex("\\s+"))?.firstOrNull {
+                it.startsWith("https://", true) || it.startsWith("http://", true)
+            }
             if (candidate != null) {
                 try { launchPlayer(Uri.parse(candidate)); return } catch (_: Exception) {}
             }
