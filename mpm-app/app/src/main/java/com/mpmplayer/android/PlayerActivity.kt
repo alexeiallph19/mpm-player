@@ -138,7 +138,8 @@ class PlayerActivity : AppCompatActivity() {
         surface.setOnTouchListener { _, event ->
             val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
             val doubleTapEnabled = prefs.getBoolean("gestures", true)
-            val verticalGesturesEnabled = prefs.getBoolean("vertical_gestures", true)
+            val brightnessGestureEnabled = prefs.getBoolean("brightness_gesture", true)
+            val volumeGestureEnabled = prefs.getBoolean("volume_gesture", true)
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     gestureStartX = event.x
@@ -152,9 +153,14 @@ class PlayerActivity : AppCompatActivity() {
                 android.view.MotionEvent.ACTION_MOVE -> {
                     val dx = event.x - gestureStartX
                     val dy = event.y - gestureStartY
-                    if (gestureMode == 0 && verticalGesturesEnabled &&
+                    if (gestureMode == 0 &&
                         kotlin.math.abs(dy) > dp(14) && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.15f) {
-                        gestureMode = if (gestureStartX < surface.width / 2f) 1 else 2
+                        val onLeft = gestureStartX < surface.width / 2f
+                        gestureMode = when {
+                            onLeft && brightnessGestureEnabled -> 1
+                            !onLeft && volumeGestureEnabled -> 2
+                            else -> 0
+                        }
                     }
                     if (gestureMode != 0) {
                         val fraction = ((gestureStartY - event.y) / surface.height.coerceAtLeast(1)) * 1.35f

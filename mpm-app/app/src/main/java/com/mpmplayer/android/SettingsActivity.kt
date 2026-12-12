@@ -49,7 +49,8 @@ class SettingsActivity : AppCompatActivity() {
         })
         heading(page, "INTERFAZ Y GESTOS")
         page.addView(toggleRow("Gestos de doble toque", "Toca dos veces a un lado del vídeo para avanzar o retroceder.", "gestures", true, prefs))
-        page.addView(toggleRow("Gestos de brillo y volumen", "Desliza verticalmente a la izquierda para brillo y a la derecha para volumen.", "vertical_gestures", true, prefs))
+        page.addView(toggleRow("Gesto de brillo (lado izquierdo)", "Desliza verticalmente en el lado izquierdo del vídeo para ajustar el brillo.", "brightness_gesture", true, prefs))
+        page.addView(toggleRow("Gesto de volumen (lado derecho)", "Desliza verticalmente en el lado derecho del vídeo para ajustar el volumen.", "volume_gesture", true, prefs))
         page.addView(toggleRow("Entrar automáticamente en PiP", "Al salir de la app, mantener el vídeo en una ventana flotante.", "pip_auto", false, prefs))
         page.addView(TextView(this).apply {
             text = "Intervalo de avance y retroceso: " + prefs.getInt("seek_seconds", 10) + " segundos   ›"
