@@ -208,7 +208,11 @@ class PlayerActivity : AppCompatActivity() {
                             val step = prefs.getInt("seek_seconds", 10).coerceIn(5, 60)
                             val direction = if (event.x < surface.width / 2f) -step else step
                             MpmEngine.command(arrayOf("seek", direction.toString(), "relative"))
-                            android.widget.Toast.makeText(this, (if (direction < 0) "−" else "+") + step + " s", android.widget.Toast.LENGTH_SHORT).show()
+                            gestureHudHide?.let { handler.removeCallbacks(it) }
+                            gestureIndicator.text = (if (direction < 0) "↶  " else "↷  ") + kotlin.math.abs(step) + " s"
+                            gestureIndicator.visibility = if (prefs.getBoolean("gesture_hud", true)) View.VISIBLE else View.GONE
+                            gestureHudHide = Runnable { gestureIndicator.visibility = View.GONE }
+                            handler.postDelayed(gestureHudHide!!, 700L)
                             lastSurfaceTapAt = 0L
                         } else {
                             lastSurfaceTapAt = if (doubleTapEnabled) now else 0L
@@ -451,6 +455,8 @@ class PlayerActivity : AppCompatActivity() {
             if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no"
         )
         option("ao", "audiotrack")
+        option("user-agent", "Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+        option("network-timeout", "30")
         option("input-default-bindings", "no")
         // OSC is a Lua script option; this build disables Lua and uses MPM controls.
         option("osd-level", "0")

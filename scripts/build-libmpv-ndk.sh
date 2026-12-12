@@ -64,6 +64,7 @@ export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
 export PKG_CONFIG_ALLOW_CROSS=1
 export PKG_CONFIG_ALL_STATIC=1
 
+
 clone_tag() {
   local url="$1" tag="$2" dir="$3"
   if [ ! -d "$dir/.git" ]; then
@@ -91,6 +92,26 @@ meson_build() {
   ninja -C "$builddir" install
 }
 
+
+# Build OpenSSL for Android so FFmpeg/libavformat can open HTTPS URLs.
+clone_tag https://github.com/openssl/openssl.git openssl-3.4.1 "$WORK/openssl"
+cd "$WORK/openssl"
+export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+export PATH="$TOOLCHAIN/bin:$PATH"
+OPENSSL_TARGET=android-arm64
+if [ "$ABI" = "armeabi-v7a" ]; then OPENSSL_TARGET=android-arm; fi
+./Configure "$OPENSSL_TARGET" -D__ANDROID_API__="$API" \
+  --prefix="$PREFIX" --openssldir="$PREFIX/ssl" \
+  no-shared no-tests no-apps no-docs
+make -j"$(nproc)"
+make install_sw
+cd "$WORK"
+
+export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
+export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
+export PKG_CONFIG_ALLOW_CROSS=1
+export PKG_CONFIG_ALL_STATIC=1
+
 # FFmpeg 7.1.1 satisfies mpv 0.42.0's minimum requirement (6.1).
 clone_tag https://github.com/FFmpeg/FFmpeg.git n7.1.1 "$WORK/ffmpeg"
 cd "$WORK/ffmpeg"
@@ -100,7 +121,7 @@ cd "$WORK/ffmpeg"
   --sysroot="$SYSROOT" --enable-pic --enable-static --disable-shared \
   --disable-programs --disable-doc --disable-debug --disable-autodetect \
   --enable-avcodec --enable-avformat --enable-avutil --enable-avfilter \
-  --enable-swresample --enable-swscale --enable-network \
+  --enable-swresample --enable-swscale --enable-network --enable-openssl \
   --enable-jni --enable-mediacodec --enable-zlib
 make -j"$(nproc)"
 make install
