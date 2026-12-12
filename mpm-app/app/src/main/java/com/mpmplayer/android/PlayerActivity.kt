@@ -57,6 +57,7 @@ class PlayerActivity : AppCompatActivity() {
     private var gestureMode = 0
     private var topBarView: View? = null
     private var centerControlsView: View? = null
+    private var captureButtonView: View? = null
     private var pipControlsWereVisible = true
     private val scrubSeekLock = Any()
     private var pendingScrubTarget: Int? = null
@@ -295,14 +296,54 @@ class PlayerActivity : AppCompatActivity() {
                 setOnClickListener { MpmEngine.command(arrayOf("seek", seconds, "relative")) }
             }
         val seekStep = getSharedPreferences("mpm_settings", MODE_PRIVATE).getInt("seek_seconds", 10).coerceIn(5, 60)
-        center.addView(skipControl("↶", seekStep.toString() + " s", (-seekStep).toString()),
+        center.addView(skipControl("⟲", seekStep.toString() + " s", (-seekStep).toString()),
             LinearLayout.LayoutParams(dp(70), dp(66)).apply { marginEnd = dp(25) })
         play = overlayButton("▶", true) { MpmEngine.command(arrayOf("cycle", "pause")) }
         center.addView(play, LinearLayout.LayoutParams(dp(58), dp(58)))
-        center.addView(skipControl("↷", seekStep.toString() + " s", seekStep.toString()),
+        center.addView(skipControl("⟳", seekStep.toString() + " s", seekStep.toString()),
             LinearLayout.LayoutParams(dp(70), dp(66)).apply { marginStart = dp(25) })
         val centerParams = FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)
         root.addView(center, centerParams)
+
+        val captureButton = ImageView(this).apply {
+            contentDescription = "Captura"
+            isClickable = true
+            isFocusable = true
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0x88090909.toInt())
+                setStroke(dp(1), 0x66FFFFFF)
+            }
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+            setImageDrawable(object : android.graphics.drawable.Drawable() {
+                private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFFF5F5F5.toInt()
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = dp(2).toFloat()
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                    strokeJoin = android.graphics.Paint.Join.ROUND
+                }
+                override fun draw(canvas: android.graphics.Canvas) {
+                    val w = bounds.width().toFloat()
+                    val h = bounds.height().toFloat()
+                    canvas.drawRoundRect(android.graphics.RectF(w * 0.08f, h * 0.25f, w * 0.92f, h * 0.82f), h * 0.09f, h * 0.09f, paint)
+                    canvas.drawRoundRect(android.graphics.RectF(w * 0.28f, h * 0.12f, w * 0.48f, h * 0.29f), h * 0.04f, h * 0.04f, paint)
+                    canvas.drawCircle(w * 0.51f, h * 0.53f, h * 0.19f, paint)
+                }
+                override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+                override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
+                @Deprecated("Deprecated in Android")
+                override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+            })
+            setOnClickListener { captureFrame() }
+        }
+        captureButtonView = captureButton
+        val captureParams = FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            marginEnd = dp(18)
+        }
+        root.addView(captureButton, captureParams)
+        captureButton.visibility = if (getSharedPreferences("mpm_settings", MODE_PRIVATE)
+            .getBoolean("show_capture_button", true)) View.VISIBLE else View.GONE
 
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -359,8 +400,6 @@ class PlayerActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(flatTool("CC", "Subtítulos") { showTracks("sub") },
             LinearLayout.LayoutParams(0, dp(54), 1f))
-        tools.addView(flatTool("▣", "Captura") { captureFrame() },
-            LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(flatTool("⋯", "Más") { showPlayerMenu() },
             LinearLayout.LayoutParams(0, dp(54), 1f))
         controls.addView(tools)
@@ -381,6 +420,9 @@ class PlayerActivity : AppCompatActivity() {
             topBar.visibility = visibility
             center.visibility = visibility
             controls.visibility = visibility
+            captureButton.visibility = if (controlsVisible &&
+                getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("show_capture_button", true))
+                View.VISIBLE else View.GONE
         }
         setContentView(root)
     }
@@ -1280,7 +1322,16 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showInterfaceTools() {
-        val options = arrayOf(if (controlsLocked) "Desbloquear controles" else "Bloquear controles", "Mostrar controles", "Pantalla completa", "Mantener pantalla encendida", "Imagen en imagen")
+        val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        val captureEnabled = prefs.getBoolean("show_capture_button", true)
+        val options = arrayOf(
+            if (controlsLocked) "Desbloquear controles" else "Bloquear controles",
+            "Mostrar controles",
+            if (captureEnabled) "Ocultar botón de captura" else "Mostrar botón de captura",
+            "Pantalla completa",
+            "Mantener pantalla encendida",
+            "Imagen en imagen"
+        )
         AlertDialog.Builder(this).setTitle("INTERFAZ").setItems(options) { _, which ->
             when (which) {
                 0 -> {
@@ -1291,15 +1342,20 @@ class PlayerActivity : AppCompatActivity() {
                     android.widget.Toast.makeText(this, if (controlsLocked) "Controles bloqueados. Toca la pantalla para desbloquear." else "Controles desbloqueados", android.widget.Toast.LENGTH_SHORT).show()
                 }
                 1 -> { controls.visibility = View.VISIBLE; play.visibility = View.VISIBLE; title.visibility = View.VISIBLE }
-                2 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                3 -> {
-                    val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+                2 -> {
+                    val enabled = !captureEnabled
+                    prefs.edit().putBoolean("show_capture_button", enabled).apply()
+                    captureButtonView?.visibility = if (enabled && controls.visibility == View.VISIBLE && !controlsLocked)
+                        View.VISIBLE else View.GONE
+                }
+                3 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                4 -> {
                     val enabled = !prefs.getBoolean("keep_screen", true)
                     prefs.edit().putBoolean("keep_screen", enabled).apply()
                     if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
-                4 -> enterPlayerPictureInPicture()
+                5 -> enterPlayerPictureInPicture()
             }
         }.show()
     }
@@ -1329,8 +1385,12 @@ class PlayerActivity : AppCompatActivity() {
         setOnClickListener { action() }
     }
     private fun time(seconds: Double): String {
-        val total = seconds.toInt().coerceAtLeast(0)
-        return String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
+        val total = seconds.toLong().coerceAtLeast(0L)
+        val hours = total / 3600L
+        val minutes = (total % 3600L) / 60L
+        val remainingSeconds = total % 60L
+        return if (hours > 0L) String.format(Locale.US, "%d:%02d:%02d", hours, minutes, remainingSeconds)
+        else String.format(Locale.US, "%02d:%02d", minutes, remainingSeconds)
     }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -1362,10 +1422,14 @@ class PlayerActivity : AppCompatActivity() {
             controls.visibility = View.GONE
             topBarView?.visibility = View.GONE
             centerControlsView?.visibility = View.GONE
+            captureButtonView?.visibility = View.GONE
         } else {
             controls.visibility = if (pipControlsWereVisible) View.VISIBLE else View.GONE
             topBarView?.visibility = if (pipControlsWereVisible) View.VISIBLE else View.GONE
             centerControlsView?.visibility = if (pipControlsWereVisible) View.VISIBLE else View.GONE
+            val captureEnabled = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+                .getBoolean("show_capture_button", true)
+            captureButtonView?.visibility = if (pipControlsWereVisible && captureEnabled) View.VISIBLE else View.GONE
         }
     }
 
