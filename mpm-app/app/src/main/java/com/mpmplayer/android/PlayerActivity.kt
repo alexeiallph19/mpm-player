@@ -1324,10 +1324,17 @@ class PlayerActivity : AppCompatActivity() {
     private fun showInterfaceTools() {
         val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
         val captureEnabled = prefs.getBoolean("show_capture_button", true)
+        val doubleTapEnabled = prefs.getBoolean("gestures", true)
+        val brightnessEnabled = prefs.getBoolean("brightness_gesture", true)
+        val volumeEnabled = prefs.getBoolean("volume_gesture", true)
         val options = arrayOf(
             if (controlsLocked) "Desbloquear controles" else "Bloquear controles",
             "Mostrar controles",
             if (captureEnabled) "Ocultar botón de captura" else "Mostrar botón de captura",
+            "Doble toque: " + if (doubleTapEnabled) "Activado" else "Desactivado",
+            "Gesto de brillo: " + if (brightnessEnabled) "Activado" else "Desactivado",
+            "Gesto de volumen: " + if (volumeEnabled) "Activado" else "Desactivado",
+            "Intervalo de salto: " + prefs.getInt("seek_seconds", 10) + " s",
             "Pantalla completa",
             "Mantener pantalla encendida",
             "Imagen en imagen"
@@ -1354,14 +1361,27 @@ class PlayerActivity : AppCompatActivity() {
                     captureButtonView?.visibility = if (enabled && controls.visibility == View.VISIBLE && !controlsLocked)
                         View.VISIBLE else View.GONE
                 }
-                3 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                4 -> {
+                3 -> prefs.edit().putBoolean("gestures", !doubleTapEnabled).apply()
+                4 -> prefs.edit().putBoolean("brightness_gesture", !brightnessEnabled).apply()
+                5 -> prefs.edit().putBoolean("volume_gesture", !volumeEnabled).apply()
+                6 -> {
+                    val values = intArrayOf(5, 10, 15, 30, 60)
+                    val current = prefs.getInt("seek_seconds", 10)
+                    AlertDialog.Builder(this).setTitle("Intervalo de avance y retroceso")
+                        .setSingleChoiceItems(arrayOf("5 segundos", "10 segundos", "15 segundos", "30 segundos", "60 segundos"),
+                            values.indexOf(current).coerceAtLeast(0)) { dialog, selected ->
+                            prefs.edit().putInt("seek_seconds", values[selected]).apply()
+                            dialog.dismiss()
+                        }.setNegativeButton("Cerrar", null).show()
+                }
+                7 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                8 -> {
                     val enabled = !prefs.getBoolean("keep_screen", true)
                     prefs.edit().putBoolean("keep_screen", enabled).apply()
                     if (enabled) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
-                5 -> enterPlayerPictureInPicture()
+                9 -> enterPlayerPictureInPicture()
             }
         }.show()
     }
