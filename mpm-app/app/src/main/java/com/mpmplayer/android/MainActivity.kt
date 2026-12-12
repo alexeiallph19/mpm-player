@@ -21,6 +21,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
+import android.text.InputType
+import android.widget.EditText
 
 class MainActivity : AppCompatActivity() {
     private val openMedia = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -55,6 +58,13 @@ class MainActivity : AppCompatActivity() {
         window.decorView.systemUiVisibility = 0
         if (intent?.action == Intent.ACTION_VIEW) {
             intent.data?.let { launchPlayer(it); return }
+        }
+        if (intent?.action == Intent.ACTION_SEND) {
+            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+            val candidate = shared?.split(Regex("\\s+"))?.firstOrNull { it.startsWith("https://", true) || it.startsWith("http://", true) }
+            if (candidate != null) {
+                try { launchPlayer(Uri.parse(candidate)); return } catch (_: Exception) {}
+            }
         }
         showHome()
     }
@@ -119,6 +129,7 @@ class MainActivity : AppCompatActivity() {
         permissionRow.visibility = View.GONE
         page.addView(permissionRow)
         page.addView(action("↻", "ACTUALIZAR BIBLIOTECA", "Volver a buscar vídeos") { checkLibraryPermission() })
+        page.addView(action("↗", "ABRIR ENLACE", "Reproducir un vídeo desde Internet") { showUrlDialog() })
         page.addView(action("▣", "ABRIR ARCHIVO", "Seleccionar vídeo o audio") {
             openMedia.launch(arrayOf("video/*", "audio/*"))
         })
@@ -454,6 +465,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rule() = View(this).apply { setBackgroundColor(0xFF303030.toInt()) }
+
+    private fun showUrlDialog() {
+        val field = EditText(this).apply {
+            hint = "https://servidor/video.m3u8"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Reproducir enlace")
+            .setMessage("Pega un enlace directo de vídeo, HLS (.m3u8) o DASH (.mpd).")
+            .setView(field)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Reproducir") { _, _ ->
+                val raw = field.text.toString().trim()
+                val uri = runCatching { Uri.parse(raw) }.getOrNull()
+                if (uri != null && (uri.scheme == "https" || uri.scheme == "http") && !uri.host.isNullOrBlank()) {
+                    launchPlayer(uri)
+                } else {
+                    AlertDialog.Builder(this).setMessage("El enlace no es válido. Usa una dirección http:// o https:// completa.").setPositiveButton("Aceptar", null).show()
+                }
+            }.show()
+    }
 
     private fun launchPlayer(uri: Uri) {
         startActivity(Intent(this, PlayerActivity::class.java).setData(uri)

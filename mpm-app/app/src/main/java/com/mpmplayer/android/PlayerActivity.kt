@@ -196,11 +196,6 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 android.view.MotionEvent.ACTION_UP -> {
                     if (gestureMode != 0) {
-                        android.widget.Toast.makeText(
-                            this,
-                            (if (gestureMode == 1) "Brillo: " else "Volumen: ") + gestureValue + "%",
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
                         gestureMode = 0
                         lastSurfaceTapAt = 0L
                         gestureHudHide?.let { handler.removeCallbacks(it) }
@@ -809,7 +804,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun showPlayerMenu() {
         val items = arrayOf("Reproducción", "Audio", "Subtítulos", "Vídeo", "Interfaz",
             "Estadísticas de reproducción", "Información del archivo", if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos",
-            "Marcadores", "Configuración general", "Salir")
+            "Marcadores", "Capítulos", "Configuración general", "Salir")
         AlertDialog.Builder(this).setTitle("MPM Player").setItems(items) { _, which ->
             when (which) {
                 0 -> showPlaybackTools()
@@ -821,12 +816,33 @@ class PlayerActivity : AppCompatActivity() {
                 6 -> showMediaInfo()
                 7 -> toggleFavorite()
                 8 -> showBookmarks()
-                9 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
-                10 -> finish()
+                9 -> showChapters()
+                10 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                11 -> finish()
             }
         }.show()
     }
 
+
+    private fun showChapters() {
+        val count = MpmEngine.getPropertyInt("chapter-list/count") ?: 0
+        if (count <= 0) {
+            AlertDialog.Builder(this).setTitle("CAPÍTULOS")
+                .setMessage("Este archivo no contiene capítulos detectables.")
+                .setPositiveButton("Aceptar", null).show()
+            return
+        }
+        val chapters = (0 until count).mapNotNull { chapterIndex ->
+            val start = MpmEngine.getPropertyDouble("chapter-list/$chapterIndex/time") ?: return@mapNotNull null
+            val label = MpmEngine.getPropertyString("chapter-list/$chapterIndex/title")
+                ?.takeIf { it.isNotBlank() } ?: "Capítulo " + (chapterIndex + 1)
+            Triple(chapterIndex, start, label)
+        }
+        AlertDialog.Builder(this).setTitle("CAPÍTULOS")
+            .setItems(chapters.map { (chapterIndex, chapterTime, chapterTitle) -> (chapterIndex + 1).toString() + ". " + chapterTitle + "  ·  " + time(chapterTime) }.toTypedArray()) { _, which ->
+                chapters.getOrNull(which)?.let { MpmEngine.command(arrayOf("seek", it.second.toString(), "absolute")) }
+            }.setNegativeButton("Cerrar", null).show()
+    }
 
     private fun showBookmarks() {
         val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)

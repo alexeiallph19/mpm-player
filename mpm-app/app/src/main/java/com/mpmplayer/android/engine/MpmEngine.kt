@@ -78,6 +78,18 @@ object MpmEngine {
     fun isRendererActive(): Boolean = rendererActive
 
     @Synchronized fun loadUri(context: Context, uri: Uri) {
+        if (uri.scheme == "http" || uri.scheme == "https") {
+            val previous = currentFile
+            currentFile = null
+            try {
+                commandLocked(arrayOf("loadfile", uri.toString(), "replace"))
+            } catch (error: Exception) {
+                currentFile = previous
+                throw error
+            }
+            previous?.close()
+            return
+        }
         val next = context.contentResolver.openFileDescriptor(uri, "r")
             ?: throw IllegalArgumentException("Android no pudo abrir el archivo")
         val previous = currentFile
