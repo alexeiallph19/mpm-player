@@ -55,9 +55,6 @@ class PlayerActivity : AppCompatActivity() {
     private var gestureStartBrightness = 0.5f
     private var gestureStartVolume = 0
     private var gestureMode = 0
-    private var gestureValue = 0
-    private var gestureHud: TextView? = null
-    private var gestureHudHide: Runnable? = null
     private var topBarView: View? = null
     private var centerControlsView: View? = null
     private var pipControlsWereVisible = true
@@ -137,14 +134,6 @@ class PlayerActivity : AppCompatActivity() {
             runOnUiThread { startPlaybackAfterRendererReady() }
         })
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
-        val gestureIndicator = TextView(this).apply {
-            textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt())
-            setPadding(dp(22), dp(16), dp(22), dp(16))
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xCC101010.toInt()); cornerRadius = dp(10).toFloat(); setStroke(dp(1), 0x55FFFFFF) }
-            visibility = View.GONE; elevation = dp(12).toFloat()
-        }
-        gestureHud = gestureIndicator
-        root.addView(gestureIndicator, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         surface.setOnTouchListener { _, event ->
             val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
             val doubleTapEnabled = prefs.getBoolean("gestures", true)
@@ -180,17 +169,12 @@ class PlayerActivity : AppCompatActivity() {
                             val attributes = window.attributes
                             attributes.screenBrightness = brightness
                             window.attributes = attributes
-                            gestureValue = (brightness * 100).toInt()
                         } else {
                             val audio = getSystemService(AUDIO_SERVICE) as AudioManager
                             val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                             val next = (gestureStartVolume + (fraction * maxVolume).toInt()).coerceIn(0, maxVolume)
                             audio.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
-                            gestureValue = (next * 100f / maxVolume).toInt()
                         }
-                        gestureIndicator.text = (if (gestureMode == 1) "☼  Brillo" else "◖  Volumen") + "\n" + gestureValue + "%"
-                        gestureIndicator.visibility = if (prefs.getBoolean("gesture_hud", true)) View.VISIBLE else View.GONE
-                        gestureHudHide?.let { handler.removeCallbacks(it) }
                     }
                     gestureMode != 0
                 }
@@ -198,9 +182,6 @@ class PlayerActivity : AppCompatActivity() {
                     if (gestureMode != 0) {
                         gestureMode = 0
                         lastSurfaceTapAt = 0L
-                        gestureHudHide?.let { handler.removeCallbacks(it) }
-                        gestureHudHide = Runnable { gestureIndicator.visibility = View.GONE }
-                        handler.postDelayed(gestureHudHide!!, 450L)
                         true
                     } else {
                         val now = System.currentTimeMillis()
@@ -208,11 +189,6 @@ class PlayerActivity : AppCompatActivity() {
                             val step = prefs.getInt("seek_seconds", 10).coerceIn(5, 60)
                             val direction = if (event.x < surface.width / 2f) -step else step
                             MpmEngine.command(arrayOf("seek", direction.toString(), "relative"))
-                            gestureHudHide?.let { handler.removeCallbacks(it) }
-                            gestureIndicator.text = (if (direction < 0) "↶  " else "↷  ") + kotlin.math.abs(step) + " s"
-                            gestureIndicator.visibility = if (prefs.getBoolean("gesture_hud", true)) View.VISIBLE else View.GONE
-                            gestureHudHide = Runnable { gestureIndicator.visibility = View.GONE }
-                            handler.postDelayed(gestureHudHide!!, 700L)
                             lastSurfaceTapAt = 0L
                         } else {
                             lastSurfaceTapAt = if (doubleTapEnabled) now else 0L
@@ -223,8 +199,6 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
                     gestureMode = 0
-                    gestureHudHide?.let { handler.removeCallbacks(it) }
-                    gestureIndicator.visibility = View.GONE
                     true
                 }
                 else -> gestureMode != 0
@@ -1440,7 +1414,6 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(updater)
-        gestureHudHide?.let { handler.removeCallbacks(it) }
         sleepTimer?.let { handler.removeCallbacks(it) }
         seeking = false
         synchronized(scrubSeekLock) { pendingScrubTarget = null }
