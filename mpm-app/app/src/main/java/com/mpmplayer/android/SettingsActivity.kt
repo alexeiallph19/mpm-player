@@ -49,7 +49,6 @@ class SettingsActivity : AppCompatActivity() {
         page.addView(toggleRow("Gestos de doble toque", "Toca dos veces a un lado del vídeo para avanzar o retroceder.", "gestures", true, prefs))
         page.addView(toggleRow("Gesto de brillo (lado izquierdo)", "Desliza verticalmente en el lado izquierdo del vídeo para ajustar el brillo.", "brightness_gesture", true, prefs))
         page.addView(toggleRow("Gesto de volumen (lado derecho)", "Desliza verticalmente en el lado derecho del vídeo para ajustar el volumen.", "volume_gesture", true, prefs))
-        page.addView(toggleRow("Indicador visual de gestos", "Mostrar el nivel de brillo o volumen mientras deslizas.", "gesture_hud", true, prefs))
         page.addView(TextView(this).apply {
             text = "Sensibilidad de los gestos: " + prefs.getInt("gesture_sensitivity", 100) + "%   ›"
             textSize = 12f; setTextColor(0xFFEAEAEA.toInt()); setPadding(dp(13), dp(16), dp(13), dp(16))
@@ -93,7 +92,7 @@ class SettingsActivity : AppCompatActivity() {
         page.addView(toggleRow("Giro automático", "Permitir cambiar entre las orientaciones compatibles.", "rotate", true, prefs))
         heading(page, "ACERCA DE")
         page.addView(TextView(this).apply {
-            text = "MPM Player 0.9.6\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
+            text = "MPM Player 0.9.8\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
             textSize = 12f
             setLineSpacing(dp(5).toFloat(), 1f)
             setTextColor(0xFF9A9A9A.toInt())
