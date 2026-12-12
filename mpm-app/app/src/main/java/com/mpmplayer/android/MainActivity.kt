@@ -142,7 +142,9 @@ class MainActivity : AppCompatActivity() {
         permissionRow.visibility = View.GONE
         page.addView(permissionRow)
         page.addView(action("↻", "ACTUALIZAR BIBLIOTECA", "Volver a buscar vídeos") { checkLibraryPermission() })
+        page.addView(sectionLabel("REPRODUCCIÓN EN LÍNEA"))
         page.addView(action("↗", "ABRIR ENLACE", "Reproducir un vídeo desde Internet") { showUrlDialog() })
+        page.addView(sectionLabel("ARCHIVOS Y CARPETAS"))
         page.addView(action("▣", "ABRIR ARCHIVO", "Seleccionar vídeo o audio") {
             openMedia.launch(arrayOf("video/*", "audio/*"))
         })
@@ -375,7 +377,14 @@ class MainActivity : AppCompatActivity() {
         preview.addView(image, FrameLayout.LayoutParams(-1, -1))
         val playMark = TextView(this).apply { text = "▶"; textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xFFEDEDED.toInt()); background = GradientDrawable().apply { setColor(0x99000000.toInt()); shape = GradientDrawable.OVAL } }
         preview.addView(playMark, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
-        val meta = if (duration > 0) String.format(Locale.US, "%02d:%02d", duration / 60000, (duration / 1000) % 60) else if (size > 0) String.format(Locale.US, "%.1f MB", size / 1e6) else "VÍDEO"
+        val meta = if (duration > 0) {
+            val totalSeconds = duration / 1000
+            val hours = totalSeconds / 3600
+            val minutes = (totalSeconds % 3600) / 60
+            val seconds = totalSeconds % 60
+            if (hours > 0) String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+            else String.format(Locale.US, "%02d:%02d", minutes, seconds)
+        } else if (size > 0) String.format(Locale.US, "%.1f MB", size / 1e6) else "VÍDEO"
         val durationLabel = TextView(this).apply { text = meta; textSize = 9f; setTextColor(0xFFFFFFFF.toInt()); setPadding(dp(6), dp(3), dp(6), dp(3)); background = GradientDrawable().apply { setColor(0xCC080808.toInt()); cornerRadius = dp(3).toFloat() } }
         preview.addView(durationLabel, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(5), dp(5)) })
         card.addView(preview, LinearLayout.LayoutParams(-1, dp(104)))

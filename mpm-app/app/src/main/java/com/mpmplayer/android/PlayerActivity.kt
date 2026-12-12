@@ -68,6 +68,43 @@ class PlayerActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
 
+    private class MpmToolbarGlyph(private val kind: String) : android.graphics.drawable.Drawable() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFF2F2F2.toInt()
+            style = android.graphics.Paint.Style.FILL
+            strokeWidth = 2.1f
+            strokeCap = android.graphics.Paint.Cap.SQUARE
+            strokeJoin = android.graphics.Paint.Join.MITER
+        }
+        override fun draw(canvas: android.graphics.Canvas) {
+            val b = bounds
+            canvas.save()
+            canvas.translate(b.left.toFloat(), b.top.toFloat())
+            canvas.scale(b.width() / 32f, b.height() / 32f)
+            fun triangle(points: FloatArray) {
+                val path = android.graphics.Path().apply {
+                    moveTo(points[0], points[1]); lineTo(points[2], points[3])
+                    lineTo(points[4], points[5]); close()
+                }
+                canvas.drawPath(path, paint)
+            }
+            fun bar(x: Float) { canvas.drawRect(x, 7f, x + 2.2f, 25f, paint) }
+            when (kind) {
+                "frame-back" -> { triangle(floatArrayOf(7f,16f,23f,7f,23f,25f)); bar(25f) }
+                "frame-next" -> { bar(5f); triangle(floatArrayOf(25f,16f,9f,7f,9f,25f)) }
+                "seek-back" -> { bar(4f); triangle(floatArrayOf(15f,16f,27f,7f,27f,25f)); triangle(floatArrayOf(3f,16f,15f,7f,15f,25f)) }
+                "seek-forward" -> { bar(28f); triangle(floatArrayOf(17f,16f,5f,7f,5f,25f)); triangle(floatArrayOf(29f,16f,17f,7f,17f,25f)) }
+            }
+            canvas.restore()
+        }
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
+        @Deprecated("Deprecated in Android")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
+
+
     private val updater = object : Runnable {
         override fun run() {
             if (initialized && !seeking) {
@@ -275,18 +312,17 @@ class PlayerActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        fun skipControl(symbol: String, labelText: String, seconds: String) =
+        fun skipControl(kind: String, labelText: String, backwards: Boolean) =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
-                addView(TextView(this@PlayerActivity).apply {
-                    text = symbol
-                    textSize = 34f
-                    gravity = Gravity.CENTER
-                    setTextColor(0xFFF5F5F5.toInt())
-                    setShadowLayer(dp(5).toFloat(), 0f, 1f, 0x99000000.toInt())
+                addView(ImageView(this@PlayerActivity).apply {
+                    setImageDrawable(MpmToolbarGlyph(kind))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(dp(9), dp(3), dp(9), dp(3))
+                    contentDescription = labelText
                 }, LinearLayout.LayoutParams(dp(58), dp(38)))
                 val stepLabel = TextView(this@PlayerActivity).apply {
                     text = labelText
@@ -299,16 +335,16 @@ class PlayerActivity : AppCompatActivity() {
                 setOnClickListener {
                     val currentStep = getSharedPreferences("mpm_settings", MODE_PRIVATE)
                         .getInt("seek_seconds", 10).coerceIn(5, 60)
-                    val direction = if (seconds.startsWith("-")) -currentStep else currentStep
+                    val direction = if (backwards) -currentStep else currentStep
                     MpmEngine.command(arrayOf("seek", direction.toString(), "relative"))
                 }
             }
         val seekStep = getSharedPreferences("mpm_settings", MODE_PRIVATE).getInt("seek_seconds", 10).coerceIn(5, 60)
-        center.addView(skipControl("⟲", seekStep.toString() + " s", (-seekStep).toString()),
+        center.addView(skipControl("seek-back", seekStep.toString() + " s", true),
             LinearLayout.LayoutParams(dp(70), dp(66)).apply { marginEnd = dp(25) })
         play = overlayButton("▶", true) { MpmEngine.command(arrayOf("cycle", "pause")) }
         center.addView(play, LinearLayout.LayoutParams(dp(58), dp(58)))
-        center.addView(skipControl("⟳", seekStep.toString() + " s", seekStep.toString()),
+        center.addView(skipControl("seek-forward", seekStep.toString() + " s", false),
             LinearLayout.LayoutParams(dp(70), dp(66)).apply { marginStart = dp(25) })
         val centerParams = FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)
         root.addView(center, centerParams)
@@ -322,7 +358,7 @@ class PlayerActivity : AppCompatActivity() {
                 setColor(0x88090909.toInt())
                 setStroke(dp(1), 0x66FFFFFF)
             }
-            setPadding(dp(13), dp(13), dp(13), dp(13))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             setImageDrawable(object : android.graphics.drawable.Drawable() {
                 private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     color = 0xFFF5F5F5.toInt()
@@ -346,8 +382,9 @@ class PlayerActivity : AppCompatActivity() {
             setOnClickListener { captureFrame() }
         }
         captureButtonView = captureButton
-        val captureParams = FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            marginEnd = dp(18)
+        val captureParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            marginEnd = dp(16)
+            topMargin = -dp(44)
         }
         root.addView(captureButton, captureParams)
         captureButton.visibility = if (getSharedPreferences("mpm_settings", MODE_PRIVATE)
@@ -399,11 +436,44 @@ class PlayerActivity : AppCompatActivity() {
         progressRow.addView(duration)
         controls.addView(progressRow)
 
+        fun graphicTool(kind: String, caption: String, action: () -> Unit) =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(1), dp(3), dp(1), dp(2))
+                addView(ImageView(this@PlayerActivity).apply {
+                    setImageDrawable(MpmToolbarGlyph(kind))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = caption
+                }, LinearLayout.LayoutParams(dp(24), dp(24)))
+                addView(TextView(this@PlayerActivity).apply {
+                    text = caption
+                    textSize = 8f
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    setTextColor(0xFFBDBDBD.toInt())
+                })
+                setOnClickListener { action() }
+            }
         val tools = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
-            weightSum = 4f
+            weightSum = 7f
         }
+        tools.addView(graphicTool("frame-back", "Cuadro −") {
+            MpmEngine.command(arrayOf("frame-back-step"))
+        }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        tools.addView(graphicTool("frame-next", "Cuadro +") {
+            MpmEngine.command(arrayOf("frame-step"))
+        }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        tools.addView(graphicTool("seek-back", "−10 s") {
+            MpmEngine.command(arrayOf("seek", "-10", "relative"))
+        }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        tools.addView(graphicTool("seek-forward", "+10 s") {
+            MpmEngine.command(arrayOf("seek", "10", "relative"))
+        }, LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(flatTool("♫", "Audio") { showTracks("audio") },
             LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(flatTool("CC", "Subtítulos") { showTracks("sub") },
@@ -1079,60 +1149,57 @@ class PlayerActivity : AppCompatActivity() {
     private fun captureFrame() {
         if (!initialized) return
         val stamp = System.currentTimeMillis()
-        val tempFile = java.io.File(cacheDir, "mpm-capture-$stamp.png")
-        try {
-            if (tempFile.exists()) tempFile.delete()
-            MpmEngine.command(arrayOf("screenshot-to-file", tempFile.absolutePath, "video"))
-            captureExecutor.execute {
+        captureExecutor.execute {
+            val tempFile = java.io.File(cacheDir, "mpm-capture-$stamp.png")
+            try {
+                if (tempFile.exists()) tempFile.delete()
+                // Keep the screenshot command and file operations off the UI thread.
+                if (!initialized || isFinishing || isDestroyed) return@execute
+                MpmEngine.command(arrayOf("screenshot-to-file", tempFile.absolutePath, "video"))
                 var stableChecks = 0
                 var previousLength = 0L
+                val deadline = System.currentTimeMillis() + 7000L
+                while (System.currentTimeMillis() < deadline && stableChecks < 2) {
+                    Thread.sleep(120L)
+                    val length = if (tempFile.exists()) tempFile.length() else 0L
+                    if (length > 0L && length == previousLength) stableChecks++ else stableChecks = 0
+                    previousLength = length
+                }
+                if (!tempFile.exists() || tempFile.length() <= 0L || stableChecks < 2) {
+                    throw IllegalStateException("El motor no generó la imagen a tiempo")
+                }
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, "MPM-$stamp.png")
+                    put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("No se pudo crear el archivo en Descargas")
                 try {
-                    val deadline = System.currentTimeMillis() + 7000L
-                    while (System.currentTimeMillis() < deadline && stableChecks < 3) {
-                        Thread.sleep(150L)
-                        val length = if (tempFile.exists()) tempFile.length() else 0L
-                        if (length > 0L && length == previousLength) stableChecks++ else stableChecks = 0
-                        previousLength = length
-                    }
-                    if (!tempFile.exists() || tempFile.length() <= 0L || stableChecks < 3) {
-                        throw IllegalStateException("El motor no generó la imagen a tiempo")
-                    }
-                    val values = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, "MPM-$stamp.png")
-                        put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                        put(MediaStore.MediaColumns.IS_PENDING, 1)
-                    }
-                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                        ?: throw IllegalStateException("No se pudo crear el archivo en Descargas")
-                    try {
-                        contentResolver.openOutputStream(uri, "w")?.use { output ->
-                            tempFile.inputStream().use { input -> input.copyTo(output) }
-                        } ?: throw IllegalStateException("No se pudo escribir la captura")
-                        val completed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-                        contentResolver.update(uri, completed, null, null)
-                        runOnUiThread {
-                            if (!isFinishing && !isDestroyed) {
-                                android.widget.Toast.makeText(this, "Captura guardada en Descargas", android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    } catch (error: Exception) {
-                        contentResolver.delete(uri, null, null)
-                        throw error
-                    }
-                } catch (error: Exception) {
+                    contentResolver.openOutputStream(uri, "w")?.use { output ->
+                        tempFile.inputStream().use { input -> input.copyTo(output) }
+                    } ?: throw IllegalStateException("No se pudo escribir la captura")
+                    val completed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                    contentResolver.update(uri, completed, null, null)
                     runOnUiThread {
                         if (!isFinishing && !isDestroyed) {
-                            android.widget.Toast.makeText(this, "No se pudo guardar la captura: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(this, "Captura guardada en Descargas", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }
-                } finally {
-                    tempFile.delete()
+                } catch (error: Exception) {
+                    contentResolver.delete(uri, null, null)
+                    throw error
                 }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        android.widget.Toast.makeText(this, "No se pudo guardar la captura: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            } finally {
+                tempFile.delete()
             }
-        } catch (error: Exception) {
-            tempFile.delete()
-            android.widget.Toast.makeText(this, "No se pudo capturar: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
