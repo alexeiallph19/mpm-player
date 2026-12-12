@@ -783,7 +783,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showPlayerMenu() {
         val items = arrayOf("Reproducción", "Audio", "Subtítulos", "Vídeo", "Interfaz",
-            "Estadísticas de reproducción", "Información del archivo", if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos",
+            "Información del archivo", if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos",
             "Marcadores", "Capítulos", "Configuración general", "Salir")
         AlertDialog.Builder(this).setTitle("MPM Player").setItems(items) { _, which ->
             when (which) {
@@ -792,13 +792,12 @@ class PlayerActivity : AppCompatActivity() {
                 2 -> showSubtitleTools()
                 3 -> showVideoTools()
                 4 -> showInterfaceTools()
-                5 -> showPlaybackStatistics()
-                6 -> showMediaInfo()
-                7 -> toggleFavorite()
-                8 -> showBookmarks()
-                9 -> showChapters()
-                10 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
-                11 -> finish()
+                5 -> showMediaInfo()
+                6 -> toggleFavorite()
+                7 -> showBookmarks()
+                8 -> showChapters()
+                9 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                10 -> finish()
             }
         }.show()
     }
@@ -856,28 +855,6 @@ class PlayerActivity : AppCompatActivity() {
         builder.setNegativeButton("Cerrar", null).show()
     }
 
-    private fun showPlaybackStatistics() {
-        fun prop(key: String): String = try { MpmEngine.getPropertyString(key)?.takeIf { it.isNotBlank() } ?: "No disponible" } catch (_: Exception) { "No disponible" }
-        fun num(key: String): String = try { MpmEngine.getPropertyDouble(key)?.let { String.format(Locale.US, "%.2f", it) } ?: "No disponible" } catch (_: Exception) { "No disponible" }
-        val width = MpmEngine.getPropertyInt("video-params/w") ?: 0
-        val height = MpmEngine.getPropertyInt("video-params/h") ?: 0
-        val lines = listOf(
-            "Resolución: " + if (width > 0 && height > 0) "${width} × ${height}" else "No disponible",
-            "FPS de origen: " + num("container-fps"),
-            "FPS estimados: " + num("estimated-vf-fps"),
-            "Códec de vídeo: " + prop("video-codec"),
-            "Decodificador: " + prop("hwdec-current"),
-            "Formato de vídeo: " + prop("video-format"),
-            "Códec de audio: " + prop("audio-codec"),
-            "Frecuencia de audio: " + prop("audio-params/samplerate") + " Hz",
-            "Desfase A/V: " + num("avsync") + " s",
-            "Fotogramas perdidos: " + prop("decoder-frame-drop-count")
-        )
-        AlertDialog.Builder(this).setTitle("ESTADÍSTICAS DE REPRODUCCIÓN")
-            .setMessage(lines.joinToString("\n"))
-            .setPositiveButton("Actualizar") { _, _ -> showPlaybackStatistics() }
-            .setNegativeButton("Cerrar", null).show()
-    }
     private fun showMediaInfo() {
         fun prop(name: String, fallback: String = "—"): String =
             MpmEngine.getPropertyString(name)?.takeIf { it.isNotBlank() && it != "N/A" } ?: fallback
