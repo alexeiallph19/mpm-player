@@ -353,11 +353,13 @@ class PlayerActivity : AppCompatActivity() {
         val tools = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
-            weightSum = 3f
+            weightSum = 4f
         }
         tools.addView(flatTool("♫", "Audio") { showTracks("audio") },
             LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(flatTool("CC", "Subtítulos") { showTracks("sub") },
+            LinearLayout.LayoutParams(0, dp(54), 1f))
+        tools.addView(flatTool("▣", "Captura") { captureFrame() },
             LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(flatTool("⋯", "Más") { showPlayerMenu() },
             LinearLayout.LayoutParams(0, dp(54), 1f))
