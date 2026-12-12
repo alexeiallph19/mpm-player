@@ -36,8 +36,8 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var duration: TextView
     private lateinit var seek: SeekBar
     private lateinit var play: Button
-    private var initialized = false
-    private var seeking = false
+    @Volatile private var initialized = false
+    @Volatile private var seeking = false
     private var resumeApplied = false
     private var trackPreferencesRestored = false
     private var trackRestoreAttempts = 0
@@ -45,9 +45,11 @@ class PlayerActivity : AppCompatActivity() {
     private var controlsLocked = false
     private var sleepTimer: Runnable? = null
     private var lastSurfaceTapAt = 0L
-    private var wasPausedBeforeSeek = false
-    private var scrubSeekRunnable: Runnable? = null
+    private val scrubSeekLock = Any()
+    private var pendingScrubTarget: Int? = null
+    private var scrubSeekWorkerRunning = false
     private val captureExecutor = Executors.newSingleThreadExecutor()
+    private val scrubSeekExecutor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private val mediaUri: Uri by lazy { requireNotNull(intent.data) }
 
@@ -258,16 +260,22 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) {
                     seeking = true
-                    wasPausedBeforeSeek = MpmEngine.getPropertyBoolean("pause") == true
-                    MpmEngine.setPropertyBoolean("pause", true)
-                    scheduleScrubSeek(bar?.progress ?: 0, immediate = true)
+                    scheduleScrubSeek(bar?.progress ?: 0)
                 }
                 override fun onStopTrackingTouch(bar: SeekBar?) {
-                    scrubSeekRunnable?.let { handler.removeCallbacks(it) }
-                    scrubSeekRunnable = null
-                    MpmEngine.command(arrayOf("seek", bar?.progress?.toString() ?: "0", "absolute"))
-                    MpmEngine.setPropertyBoolean("pause", wasPausedBeforeSeek)
+                    val target = bar?.progress ?: 0
                     seeking = false
+                    synchronized(scrubSeekLock) { pendingScrubTarget = null }
+                    // Queue the precise seek behind any fast scrub seek already in progress.
+                    scrubSeekExecutor.execute {
+                        try {
+                            if (initialized && !isFinishing && !isDestroyed) {
+                                MpmEngine.command(arrayOf("seek", target.toString(), "absolute"))
+                            }
+                        } catch (error: Exception) {
+                            Log.w("MPMPlayer", "No se pudo completar la búsqueda final", error)
+                        }
+                    }
                 }
             })
         }
@@ -952,23 +960,46 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * Scrub using the main libmpv renderer, so the selected frame fills the video surface.
-     * Keyframe seeks are used while the finger moves; the final release performs an exact seek.
+     * VLC-style continuous scrubbing: dispatch fast keyframe seeks while dragging,
+     * coalesce intermediate positions, and keep native seek calls off the UI thread.
+     * The exact seek is queued after this worker when the finger is released.
      */
-    private fun scheduleScrubSeek(seconds: Int, immediate: Boolean = false) {
-        scrubSeekRunnable?.let { handler.removeCallbacks(it) }
-        val target = seconds.coerceAtLeast(0)
-        val task = Runnable {
-            if (initialized && seeking && !isFinishing && !isDestroyed) {
-                try {
-                    MpmEngine.command(arrayOf("seek", target.toString(), "absolute+keyframes"))
-                } catch (error: Exception) {
-                    Log.w("MPMPlayer", "No se pudo actualizar el fotograma durante el desplazamiento", error)
+    private fun scheduleScrubSeek(seconds: Int) {
+        synchronized(scrubSeekLock) {
+            pendingScrubTarget = seconds.coerceAtLeast(0)
+            if (scrubSeekWorkerRunning) return
+            scrubSeekWorkerRunning = true
+        }
+        scrubSeekExecutor.execute { drainScrubSeeks() }
+    }
+
+    private fun drainScrubSeeks() {
+        while (true) {
+            val target = synchronized(scrubSeekLock) {
+                if (!seeking || pendingScrubTarget == null || !initialized) {
+                    pendingScrubTarget = null
+                    scrubSeekWorkerRunning = false
+                    null
+                } else {
+                    pendingScrubTarget.also { pendingScrubTarget = null }
                 }
+            } ?: return
+
+            try {
+                MpmEngine.command(arrayOf("seek", target.toString(), "absolute+keyframes"))
+            } catch (error: Exception) {
+                Log.w("MPMPlayer", "No se pudo actualizar el fotograma durante el desplazamiento", error)
+            }
+
+            // Cap seek dispatch to about 14 updates per second; newer targets replace stale ones.
+            try {
+                Thread.sleep(70L)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                synchronized(scrubSeekLock) { scrubSeekWorkerRunning = false }
+                return
             }
         }
-        scrubSeekRunnable = task
-        handler.postDelayed(task, if (immediate) 0L else 110L)
     }
 
     private fun showEqualizer() {
@@ -1193,8 +1224,10 @@ class PlayerActivity : AppCompatActivity() {
     override fun onDestroy() {
         handler.removeCallbacks(updater)
         sleepTimer?.let { handler.removeCallbacks(it) }
-        scrubSeekRunnable?.let { handler.removeCallbacks(it) }
+        seeking = false
+        synchronized(scrubSeekLock) { pendingScrubTarget = null }
         captureExecutor.shutdown()
+        scrubSeekExecutor.shutdown()
         if (initialized) {
             try {
                 val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
