@@ -268,6 +268,27 @@ class PlayerActivity : AppCompatActivity() {
                 setOnClickListener { action() }
             }
 
+        fun graphicTool(kind: String, caption: String, action: () -> Unit) =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(8), dp(4), dp(8), dp(3))
+                addView(ImageView(this@PlayerActivity).apply {
+                    setImageDrawable(MpmToolbarGlyph(kind))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = caption
+                }, LinearLayout.LayoutParams(dp(32), dp(26)))
+                addView(TextView(this@PlayerActivity).apply {
+                    text = caption
+                    textSize = 10f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFBDBDBD.toInt())
+                })
+                setOnClickListener { action() }
+            }
+
         fun flatTool(icon: String, caption: String, action: () -> Unit) =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
