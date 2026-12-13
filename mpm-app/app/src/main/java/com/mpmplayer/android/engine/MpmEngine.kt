@@ -6,7 +6,8 @@ import android.os.ParcelFileDescriptor
 import android.opengl.GLSurfaceView
 import android.util.Log
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Process-wide owner of the libmpv handle.
@@ -23,7 +24,10 @@ object MpmEngine {
     @Volatile private var rendererOperationInProgress = false
 
     // Frame stepping can require precise decoding/seeking. Never run it on Android's UI thread.
-    private val frameCommandBusy = AtomicBoolean(false)
+    // Keep a short ordered queue so quick repeated taps are not silently discarded.
+    // The limit bounds decoder work and prevents an unbounded backlog on slower phones.
+    private const val MAX_PENDING_FRAME_COMMANDS = 6
+    private val pendingFrameCommands = AtomicInteger(0)
     private val frameCommandExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "MPM-frame-step").apply { isDaemon = true }
     }
@@ -145,21 +149,33 @@ object MpmEngine {
     @Synchronized fun command(arguments: Array<out String>) = commandLocked(arguments)
 
     /**
-     * Run precise frame stepping away from the UI thread.
-     * Only one frame operation is allowed at a time, preventing a backlog of stale steps.
+     * Run frame stepping away from the UI thread.
+     * A small single-threaded queue preserves rapid taps and their order without
+     * allowing an unbounded backlog of decoder work.
      */
     fun commandFrameStep(arguments: Array<out String>): Boolean {
-        if (!frameCommandBusy.compareAndSet(false, true)) return false
-        frameCommandExecutor.execute {
-            try {
-                command(arguments)
-            } catch (error: Throwable) {
-                Log.e("MPMEngine", "Frame-step command failed: ${arguments.firstOrNull()}", error)
-            } finally {
-                frameCommandBusy.set(false)
-            }
+        while (true) {
+            val pending = pendingFrameCommands.get()
+            if (pending >= MAX_PENDING_FRAME_COMMANDS) return false
+            if (pendingFrameCommands.compareAndSet(pending, pending + 1)) break
         }
-        return true
+
+        return try {
+            frameCommandExecutor.execute {
+                try {
+                    command(arguments)
+                } catch (error: Throwable) {
+                    Log.e("MPMEngine", "Frame-step command failed: ${arguments.firstOrNull()}", error)
+                } finally {
+                    pendingFrameCommands.decrementAndGet()
+                }
+            }
+            true
+        } catch (error: RejectedExecutionException) {
+            pendingFrameCommands.decrementAndGet()
+            Log.e("MPMEngine", "Frame-step command queue rejected a command", error)
+            false
+        }
     }
 
     private fun commandLocked(arguments: Array<out String>) {
