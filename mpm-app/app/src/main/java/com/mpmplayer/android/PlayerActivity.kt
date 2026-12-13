@@ -312,51 +312,41 @@ class PlayerActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        fun centerTool(kind: String, caption: String, action: () -> Unit, showLabel: Boolean = true) =
+        fun skipControl(kind: String, labelText: String, backwards: Boolean) =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
-                setPadding(dp(2), 0, dp(2), 0)
                 addView(ImageView(this@PlayerActivity).apply {
                     setImageDrawable(MpmToolbarGlyph(kind))
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = caption
-                }, LinearLayout.LayoutParams(dp(34), dp(34)))
-                if (showLabel) addView(TextView(this@PlayerActivity).apply {
-                    text = caption
-                    textSize = 9f
+                    setPadding(dp(9), dp(3), dp(9), dp(3))
+                    contentDescription = labelText
+                }, LinearLayout.LayoutParams(dp(58), dp(38)))
+                val stepLabel = TextView(this@PlayerActivity).apply {
+                    text = labelText
+                    textSize = 10f
                     gravity = Gravity.CENTER
                     setTextColor(0xFFE0E0E0.toInt())
-                    maxLines = 1
-                })
-                setOnClickListener { action() }
+                }
+                seekStepLabels.add(stepLabel)
+                addView(stepLabel)
+                setOnClickListener {
+                    val currentStep = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+                        .getInt("seek_seconds", 10).coerceIn(5, 60)
+                    val direction = if (backwards) -currentStep else currentStep
+                    MpmEngine.command(arrayOf("seek", direction.toString(), "relative"))
+                }
             }
         val seekStep = getSharedPreferences("mpm_settings", MODE_PRIVATE)
             .getInt("seek_seconds", 10).coerceIn(5, 60)
-        center.addView(centerTool("frame-back", "Cuadro −", {
-            MpmEngine.command(arrayOf("frame-back-step"))
-        }), LinearLayout.LayoutParams(dp(54), dp(58)).apply { marginEnd = dp(8) })
-        val backSeekControl = centerTool("seek-back", "−${seekStep} s", {
-            val step = getSharedPreferences("mpm_settings", MODE_PRIVATE)
-                .getInt("seek_seconds", 10).coerceIn(5, 60)
-            MpmEngine.command(arrayOf("seek", (-step).toString(), "relative"))
-        })
-        seekStepLabels.add(backSeekControl.getChildAt(1) as TextView)
-        center.addView(backSeekControl, LinearLayout.LayoutParams(dp(58), dp(58)).apply { marginEnd = dp(14) })
+        center.addView(skipControl("seek-back", seekStep.toString() + " s", true),
+            LinearLayout.LayoutParams(dp(70), dp(66)).apply { marginEnd = dp(25) })
         play = overlayButton("▶", true) { MpmEngine.command(arrayOf("cycle", "pause")) }
         center.addView(play, LinearLayout.LayoutParams(dp(58), dp(58)))
-        val forwardSeekControl = centerTool("seek-forward", "+${seekStep} s", {
-            val step = getSharedPreferences("mpm_settings", MODE_PRIVATE)
-                .getInt("seek_seconds", 10).coerceIn(5, 60)
-            MpmEngine.command(arrayOf("seek", step.toString(), "relative"))
-        })
-        seekStepLabels.add(forwardSeekControl.getChildAt(1) as TextView)
-        center.addView(forwardSeekControl, LinearLayout.LayoutParams(dp(58), dp(58)).apply { marginStart = dp(14) })
-        center.addView(centerTool("frame-next", "Cuadro +", {
-            MpmEngine.command(arrayOf("frame-step"))
-        }), LinearLayout.LayoutParams(dp(54), dp(58)).apply { marginStart = dp(8) })
+        center.addView(skipControl("seek-forward", seekStep.toString() + " s", false),
+            LinearLayout.LayoutParams(dp(70), dp(66)).apply { marginStart = dp(25) })
         val centerParams = FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)
         root.addView(center, centerParams)
 
@@ -450,8 +440,20 @@ class PlayerActivity : AppCompatActivity() {
         val tools = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
-            weightSum = 3f
+            weightSum = 7f
         }
+        tools.addView(graphicTool("frame-back", "Cuadro −") {
+            MpmEngine.command(arrayOf("frame-back-step"))
+        }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        tools.addView(graphicTool("frame-next", "Cuadro +") {
+            MpmEngine.command(arrayOf("frame-step"))
+        }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        tools.addView(graphicTool("seek-back", "−10 s") {
+            MpmEngine.command(arrayOf("seek", "-10", "relative"))
+        }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        tools.addView(graphicTool("seek-forward", "+10 s") {
+            MpmEngine.command(arrayOf("seek", "10", "relative"))
+        }, LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(flatTool("♫", "Audio") { showTracks("audio") },
             LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(flatTool("CC", "Subtítulos") { showTracks("sub") },
