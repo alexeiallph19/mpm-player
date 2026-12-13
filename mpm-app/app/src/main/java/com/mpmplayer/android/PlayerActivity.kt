@@ -443,10 +443,10 @@ class PlayerActivity : AppCompatActivity() {
             weightSum = 7f
         }
         tools.addView(graphicTool("frame-back", "Cuadro −") {
-            MpmEngine.command(arrayOf("frame-back-step"))
+            MpmEngine.commandFrameStep(arrayOf("frame-back-step"))
         }, LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(graphicTool("frame-next", "Cuadro +") {
-            MpmEngine.command(arrayOf("frame-step"))
+            MpmEngine.commandFrameStep(arrayOf("frame-step"))
         }, LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(graphicTool("seek-back", "−10 s") {
             MpmEngine.command(arrayOf("seek", "-10", "relative"))
@@ -1102,8 +1102,8 @@ class PlayerActivity : AppCompatActivity() {
                     prefs.edit().putBoolean("resume", enabled).apply()
                     android.widget.Toast.makeText(this, if (enabled) "Reanudar activado" else "Reanudar desactivado", android.widget.Toast.LENGTH_SHORT).show()
                 }
-                5 -> MpmEngine.command(arrayOf("frame-step"))
-                6 -> MpmEngine.command(arrayOf("frame-back-step"))
+                5 -> MpmEngine.commandFrameStep(arrayOf("frame-step"))
+                6 -> MpmEngine.commandFrameStep(arrayOf("frame-back-step"))
                 7 -> captureFrame()
             }
         }.show()

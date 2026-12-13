@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.opengl.GLSurfaceView
+import android.util.Log
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Process-wide owner of the libmpv handle.
@@ -18,6 +21,12 @@ object MpmEngine {
     private val subtitleFiles = mutableListOf<ParcelFileDescriptor>()
     @Volatile private var rendererActive = false
     @Volatile private var rendererOperationInProgress = false
+
+    // Frame stepping can require precise decoding/seeking. Never run it on Android's UI thread.
+    private val frameCommandBusy = AtomicBoolean(false)
+    private val frameCommandExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "MPM-frame-step").apply { isDaemon = true }
+    }
 
     init {
         System.loadLibrary("mpv")
@@ -134,6 +143,24 @@ object MpmEngine {
     }
 
     @Synchronized fun command(arguments: Array<out String>) = commandLocked(arguments)
+
+    /**
+     * Run precise frame stepping away from the UI thread.
+     * Only one frame operation is allowed at a time, preventing a backlog of stale steps.
+     */
+    fun commandFrameStep(arguments: Array<out String>): Boolean {
+        if (!frameCommandBusy.compareAndSet(false, true)) return false
+        frameCommandExecutor.execute {
+            try {
+                command(arguments)
+            } catch (error: Throwable) {
+                Log.e("MPMEngine", "Frame-step command failed: ${arguments.firstOrNull()}", error)
+            } finally {
+                frameCommandBusy.set(false)
+            }
+        }
+        return true
+    }
 
     private fun commandLocked(arguments: Array<out String>) {
         val result = nativeCommand(requireHandleLocked(), arguments)
