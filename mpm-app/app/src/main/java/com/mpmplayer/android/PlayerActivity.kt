@@ -1176,8 +1176,11 @@ class PlayerActivity : AppCompatActivity() {
                     } ?: throw IllegalStateException("No se pudo escribir la captura")
                     val completed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                     contentResolver.update(uri, completed, null, null)
+                    val thumbnail = if (Build.VERSION.SDK_INT >= 29) {
+                        runCatching { contentResolver.loadThumbnail(uri, android.util.Size(dp(208), dp(128)), null) }.getOrNull()
+                    } else null
                     runOnUiThread {
-                        if (!isFinishing && !isDestroyed) showCapturePreview(uri)
+                        if (!isFinishing && !isDestroyed) showCapturePreview(uri, thumbnail)
                     }
                 } catch (error: Exception) {
                     contentResolver.delete(uri, null, null)
@@ -1195,7 +1198,7 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun showCapturePreview(uri: Uri) {
+    private fun showCapturePreview(uri: Uri, thumbnail: android.graphics.Bitmap?) {
         val preview = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1220,9 +1223,7 @@ class PlayerActivity : AppCompatActivity() {
         val thumb = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = "Vista previa de la captura"
-            try {
-                if (Build.VERSION.SDK_INT >= 29) setImageBitmap(contentResolver.loadThumbnail(uri, android.util.Size(dp(104), dp(64)), null))
-            } catch (_: Exception) { }
+            setImageBitmap(thumbnail)
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(7).toFloat() }
             clipToOutline = true
         }
