@@ -82,91 +82,209 @@ class MainActivity : AppCompatActivity() {
         showHome()
     }
 
+    private lateinit var contentPage: LinearLayout
+    private var currentTab: String = "home"
+
     private fun showHome() {
-        val page = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(28), dp(22), dp(20))
             setBackgroundColor(0xFF090909.toInt())
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
-
-        page.addView(TextView(this).apply {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), dp(18), dp(22), dp(14))
+        }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(TextView(this).apply {
             text = "MPM"
-            textSize = 42f
+            textSize = 29f
             letterSpacing = 0.04f
             setTextColor(0xFFF4F4F4.toInt())
             typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
         })
-        page.addView(TextView(this).apply {
-            text = "PLAYER  /  MULTIMEDIA"
-            textSize = 10f
-            letterSpacing = 0.24f
-            setTextColor(0xFF969696.toInt())
+        brand.addView(TextView(this).apply {
+            text = "PLAYER"
+            textSize = 9f
+            letterSpacing = 0.28f
+            setTextColor(0xFF858585.toInt())
         })
-        page.addView(rule(), LinearLayout.LayoutParams(-1, dp(1)).apply {
-            topMargin = dp(24); bottomMargin = dp(26)
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "LOCAL MEDIA"
+            textSize = 9f
+            letterSpacing = 0.16f
+            setTextColor(0xFF777777.toInt())
         })
-        page.addView(sectionLabel("BIBLIOTECA"))
-        page.addView(TextView(this).apply {
-            text = "Tus vídeos, en un solo lugar."
-            textSize = 25f
-            setTextColor(0xFFF0F0F0.toInt())
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            setLineSpacing(dp(2).toFloat(), 1f)
-            setPadding(0, dp(9), 0, dp(18))
-        })
-        libraryStatus = TextView(this).apply { text = "Buscando vídeos…"; textSize = 12f; setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(10), 0, dp(10)) }
-        page.addView(libraryStatus)
-        val sectionBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        sectionBar.addView(sectionChip("TODO", "all"))
-        sectionBar.addView(sectionChip("DESCARGAS", "downloads"))
-        sectionBar.addView(sectionChip("CARPETAS", "folders"))
-        sectionBar.addView(sectionChip("FAVORITOS", "favorites"))
-        sectionBar.addView(sectionChip("HISTORIAL", "history"))
-        val sectionScroll = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(sectionBar) }
-        page.addView(sectionScroll, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
+        root.addView(header)
+        root.addView(rule(), LinearLayout.LayoutParams(-1, dp(1)))
+        contentPage = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(22))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(contentPage)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(10))
+            setBackgroundColor(0xFF101010.toInt())
+        }
+        listOf("home" to "INICIO", "videos" to "VIDEOS", "folders" to "CARPETAS", "settings" to "AJUSTES").forEach { (tab, label) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(5), dp(7), dp(5), dp(6))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { renderTab(tab) }
+            }
+            item.addView(TextView(this).apply {
+                text = when (tab) { "home" -> "⌂"; "videos" -> "▣"; "folders" -> "▰"; else -> "⚙" }
+                textSize = 20f
+                gravity = Gravity.CENTER
+                setTextColor(if (tab == currentTab) 0xFFFFFFFF.toInt() else 0xFF858585.toInt())
+            })
+            item.addView(TextView(this).apply {
+                text = label
+                textSize = 9f
+                letterSpacing = 0.06f
+                gravity = Gravity.CENTER
+                setTextColor(if (tab == currentTab) 0xFFFFFFFF.toInt() else 0xFF858585.toInt())
+            })
+            bottom.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        root.addView(bottom)
+        setContentView(root)
+        renderTab("home")
+    }
+
+    private fun renderTab(tab: String) {
+        currentTab = tab
+        contentPage.removeAllViews()
         libraryList = GridLayout(this).apply {
             columnCount = (resources.configuration.screenWidthDp / 170).coerceIn(2, 4)
             useDefaultMargins = false
             alignmentMode = GridLayout.ALIGN_BOUNDS
-            setPadding(dp(0), dp(2), dp(0), dp(4))
         }
-        page.addView(libraryList, LinearLayout.LayoutParams(-1, -2))
-        page.addView(action("★", "FAVORITOS", "Tus vídeos guardados") { showSavedMedia("library_favorites", "Favoritos") })
-        page.addView(action("◷", "HISTORIAL", "Continuar viendo archivos recientes") { showSavedMedia("library_history", "Historial") })
-        page.addView(action("↕", "ORDENAR BIBLIOTECA", "Nombre, fecha o tamaño") { showSortOptions() })
-        permissionRow = action("▣", "PERMITIR ACCESO A VÍDEOS", "Necesario para detectar archivos") {
-            val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
-            permissionRequest.launch(p)
+        when (tab) {
+            "videos" -> {
+                contentPage.addView(sectionLabel("BIBLIOTECA"))
+                contentPage.addView(TextView(this).apply {
+                    text = "Tus vídeos"
+                    textSize = 27f
+                    setTextColor(0xFFF2F2F2.toInt())
+                    typeface = Typeface.create("sans-serif", Typeface.MEDIUM)
+                    setPadding(0, dp(5), 0, dp(8))
+                })
+                libraryStatus = TextView(this).apply {
+                    text = "Buscando vídeos…"
+                    textSize = 12f
+                    setTextColor(0xFFAAAAAA.toInt())
+                    setPadding(0, dp(5), 0, dp(12))
+                }
+                contentPage.addView(libraryStatus)
+                val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                listOf("TODO" to "all", "DESCARGAS" to "downloads", "FAVORITOS" to "favorites", "HISTORIAL" to "history").forEach { (label, section) ->
+                    chips.addView(sectionChip(label, section))
+                }
+                contentPage.addView(android.widget.HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(chips)
+                }, LinearLayout.LayoutParams(-1, dp(44)))
+                contentPage.addView(libraryList, LinearLayout.LayoutParams(-1, -2))
+                permissionRow = action("▣", "PERMITIR ACCESO A VÍDEOS", "Necesario para detectar archivos") {
+                    val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+                    permissionRequest.launch(p)
+                }
+                permissionRow.visibility = View.GONE
+                contentPage.addView(permissionRow)
+                contentPage.addView(action("↕", "ORDENAR", "Nombre, fecha o tamaño") { showSortOptions() })
+                contentPage.addView(action("↻", "ACTUALIZAR", "Volver a buscar vídeos") { checkLibraryPermission() })
+                checkLibraryPermission()
+            }
+            "folders" -> {
+                contentPage.addView(sectionLabel("EXPLORADOR"))
+                contentPage.addView(TextView(this).apply {
+                    text = "Carpetas"
+                    textSize = 27f
+                    setTextColor(0xFFF2F2F2.toInt())
+                    setPadding(0, dp(5), 0, dp(8))
+                })
+                contentPage.addView(TextView(this).apply {
+                    text = "Explora una ubicación de tu dispositivo y reproduce sus archivos multimedia."
+                    textSize = 13f
+                    setTextColor(0xFFAAAAAA.toInt())
+                    setPadding(0, 0, 0, dp(18))
+                })
+                libraryStatus = TextView(this).apply {
+                    text = "Selecciona una carpeta para comenzar."
+                    textSize = 12f
+                    setTextColor(0xFFAAAAAA.toInt())
+                    setPadding(0, dp(8), 0, dp(12))
+                }
+                contentPage.addView(libraryStatus)
+                contentPage.addView(libraryList, LinearLayout.LayoutParams(-1, -2))
+                contentPage.addView(action("▰", "ELEGIR CARPETA", "Explorar el almacenamiento del dispositivo") {
+                    folderPicker.launch(null)
+                })
+                contentPage.addView(action("▣", "ABRIR ARCHIVO", "Seleccionar un vídeo o audio") {
+                    openMedia.launch(arrayOf("video/*", "audio/*"))
+                })
+            }
+            "settings" -> {
+                contentPage.addView(sectionLabel("PREFERENCIAS"))
+                contentPage.addView(TextView(this).apply {
+                    text = "Ajustes"
+                    textSize = 27f
+                    setTextColor(0xFFF2F2F2.toInt())
+                    setPadding(0, dp(5), 0, dp(18))
+                })
+                contentPage.addView(action("⚙", "CONFIGURACIÓN", "Reproducción, pantalla y controles") {
+                    startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+                })
+                contentPage.addView(sectionLabel("REPRODUCCIÓN"))
+                contentPage.addView(action("↗", "ABRIR ENLACE", "Reproducir desde una dirección HTTP o HTTPS") { showUrlDialog() })
+                contentPage.addView(action("▣", "ABRIR ARCHIVO", "Seleccionar vídeo o audio") {
+                    openMedia.launch(arrayOf("video/*", "audio/*"))
+                })
+            }
+            else -> {
+                contentPage.addView(sectionLabel("TU BIBLIOTECA"))
+                contentPage.addView(TextView(this).apply {
+                    text = "Todo tu contenido.\nListo para reproducir."
+                    textSize = 27f
+                    setTextColor(0xFFF2F2F2.toInt())
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                    setPadding(0, dp(8), 0, dp(18))
+                })
+                contentPage.addView(action("▣", "EXPLORAR VÍDEOS", "Ver los archivos multimedia detectados") { renderTab("videos") })
+                contentPage.addView(action("▰", "EXPLORAR CARPETAS", "Abrir una ubicación del dispositivo") { renderTab("folders") })
+                contentPage.addView(action("★", "FAVORITOS", "Tus archivos guardados") {
+                    renderTab("videos")
+                    selectSection("favorites")
+                })
+                contentPage.addView(action("◷", "HISTORIAL", "Continuar reproduciendo archivos recientes") {
+                    renderTab("videos")
+                    selectSection("history")
+                })
+                contentPage.addView(action("↗", "ABRIR ENLACE", "Reproducir desde Internet") { showUrlDialog() })
+                contentPage.addView(action("＋", "ABRIR ARCHIVO", "Seleccionar vídeo o audio manualmente") {
+                    openMedia.launch(arrayOf("video/*", "audio/*"))
+                })
+                contentPage.addView(TextView(this).apply {
+                    text = "MPM PLAYER  •  ANDROID"
+                    textSize = 9f
+                    letterSpacing = 0.16f
+                    setTextColor(0xFF666666.toInt())
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(28), 0, dp(10))
+                })
+            }
         }
-        permissionRow.visibility = View.GONE
-        page.addView(permissionRow)
-        page.addView(action("↻", "ACTUALIZAR BIBLIOTECA", "Volver a buscar vídeos") { checkLibraryPermission() })
-        page.addView(sectionLabel("REPRODUCCIÓN EN LÍNEA"))
-        page.addView(action("↗", "ABRIR ENLACE", "Reproducir un vídeo desde Internet") { showUrlDialog() })
-        page.addView(sectionLabel("ARCHIVOS Y CARPETAS"))
-        page.addView(action("▣", "ABRIR ARCHIVO", "Seleccionar vídeo o audio") {
-            openMedia.launch(arrayOf("video/*", "audio/*"))
-        })
-        page.addView(action("▤", "EXPLORAR CARPETAS", "Mostrar vídeos de una carpeta") { folderPicker.launch(null) })
-        page.addView(rule(), LinearLayout.LayoutParams(-1, dp(1)).apply {
-            topMargin = dp(22); bottomMargin = dp(18)
-        })
-        page.addView(sectionLabel("PREFERENCIAS"))
-        page.addView(action("⚙", "CONFIGURACIÓN", "Reproducción, pantalla y controles") {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        })
-        page.addView(View(this), LinearLayout.LayoutParams(1, dp(28)))
-        page.addView(TextView(this).apply {
-            text = "MPM PLAYER  •  ANDROID"
-            textSize = 9f
-            letterSpacing = 0.16f
-            setTextColor(0xFF666666.toInt())
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(16), 0, dp(8))
-        })
-        setContentView(scroll)
-        checkLibraryPermission()
     }
 
     private fun checkLibraryPermission() {
