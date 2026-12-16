@@ -438,7 +438,8 @@ class MainActivity : AppCompatActivity() {
                         height = -2
                         columnSpec = GridLayout.spec(0)
                     })
-                }            } else {
+                }
+            } else {
                 videos.filter { folderPath == null || it.folder == folderPath }.forEach { item ->
                     libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size))
                 }
