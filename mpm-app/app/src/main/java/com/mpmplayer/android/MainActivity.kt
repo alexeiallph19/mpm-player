@@ -157,7 +157,7 @@ class MainActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 setTextColor(if (tab == currentTab) 0xFFFFFFFF.toInt() else 0xFF858585.toInt())
             })
-            bottom.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+            bottomNavigation.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
         }
         root.addView(bottomNavigation)
         setContentView(root)
