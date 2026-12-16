@@ -228,6 +228,27 @@ Java_com_mpmplayer_android_engine_MpmEngine_nativeCommand(JNIEnv* env, jclass, j
     return result;
 }
 
+extern "C" JNIEXPORT jint JNICALL
+Java_com_mpmplayer_android_engine_MpmEngine_nativeCommandAsync(JNIEnv* env, jclass, jlong handle, jobjectArray args) {
+    auto* i = fromHandle(handle);
+    if (!i || !i->mpv || !args) return MPV_ERROR_INVALID_PARAMETER;
+    jsize count = env->GetArrayLength(args);
+    std::vector<std::string> values;
+    std::vector<const char*> argv;
+    values.reserve(count); argv.reserve(count + 1);
+    for (jsize n = 0; n < count; ++n) {
+        auto item = static_cast<jstring>(env->GetObjectArrayElement(args, n));
+        values.push_back(toString(env, item));
+        if (item) env->DeleteLocalRef(item);
+    }
+    for (auto& value : values) argv.push_back(value.c_str());
+    argv.push_back(nullptr);
+    // libmpv copies command arguments before returning from mpv_command_async.
+    int result = mpv_command_async(i->mpv, 0, argv.data());
+    if (result < 0) LOGE("mpv_command_async failed: %s", mpv_error_string(result));
+    return result;
+}
+
 extern "C" JNIEXPORT jobject JNICALL
 Java_com_mpmplayer_android_engine_MpmEngine_nativeGetPropertyInt(JNIEnv* env, jclass, jlong h, jstring name) {
     auto* i = fromHandle(h); if (!i || !i->mpv) return nullptr;
