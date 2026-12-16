@@ -461,14 +461,8 @@ class PlayerActivity : AppCompatActivity() {
         val tools = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
-            weightSum = 7f
+            weightSum = 5f
         }
-        tools.addView(graphicTool("frame-back", "Cuadro −") {
-            MpmEngine.commandFrameStep(arrayOf("frame-back-step"))
-        }, LinearLayout.LayoutParams(0, dp(54), 1f))
-        tools.addView(graphicTool("frame-next", "Cuadro +") {
-            MpmEngine.commandFrameStep(arrayOf("frame-step"))
-        }, LinearLayout.LayoutParams(0, dp(54), 1f))
         tools.addView(graphicTool("seek-back", "−10 s") {
             MpmEngine.command(arrayOf("seek", "-10", "relative"))
         }, LinearLayout.LayoutParams(0, dp(54), 1f))
@@ -1123,9 +1117,7 @@ class PlayerActivity : AppCompatActivity() {
                     prefs.edit().putBoolean("resume", enabled).apply()
                     android.widget.Toast.makeText(this, if (enabled) "Reanudar activado" else "Reanudar desactivado", android.widget.Toast.LENGTH_SHORT).show()
                 }
-                5 -> MpmEngine.commandFrameStep(arrayOf("frame-step"))
-                6 -> MpmEngine.commandFrameStep(arrayOf("frame-back-step"))
-                7 -> captureFrame()
+                5 -> captureFrame()
             }
         }.show()
     }
@@ -1156,7 +1148,7 @@ class PlayerActivity : AppCompatActivity() {
                 if (tempFile.exists()) tempFile.delete()
                 // Keep the screenshot command and file operations off the UI thread.
                 if (!initialized || isFinishing || isDestroyed) return@execute
-                MpmEngine.command(arrayOf("screenshot-to-file", tempFile.absolutePath, "video"))
+                MpmEngine.commandAsync(arrayOf("screenshot-to-file", tempFile.absolutePath, "video"))
                 var stableChecks = 0
                 var previousLength = 0L
                 val deadline = System.currentTimeMillis() + 7000L
