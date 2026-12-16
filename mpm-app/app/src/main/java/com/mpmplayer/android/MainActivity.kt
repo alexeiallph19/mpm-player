@@ -187,7 +187,7 @@ class MainActivity : AppCompatActivity() {
         }
         contentPage.removeAllViews()
         libraryList = GridLayout(this).apply {
-            columnCount = (resources.configuration.screenWidthDp / 170).coerceIn(2, 4)
+            columnCount = 1
             useDefaultMargins = false
             alignmentMode = GridLayout.ALIGN_BOUNDS
         }
@@ -381,58 +381,64 @@ class MainActivity : AppCompatActivity() {
             if (section == "all" && folderPath == null) {
                 val groups = videos.groupBy { it.folder }
                 groups.toSortedMap(String.CASE_INSENSITIVE_ORDER).forEach { (folder, items) ->
-                    val tile = LinearLayout(this).apply {
+                    val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding(dp(13), dp(14), dp(10), dp(14))
-                        background = GradientDrawable().apply {
-                            setColor(0xFF191919.toInt())
-                            setStroke(dp(1), 0xFF292929.toInt())
-                            cornerRadius = dp(16).toFloat()
-                        }
+                        setPadding(dp(4), dp(13), dp(4), dp(13))
                         isClickable = true
                         isFocusable = true
+                        setBackgroundResource(android.R.drawable.list_selector_background)
                         setOnClickListener {
                             selectedMediaFolder = folder
                             showMediaStoreFolderContents(folder)
                         }
                     }
-                    tile.addView(TextView(this).apply {
-                        text = "▰"
-                        textSize = 21f
+                    row.addView(TextView(this).apply {
+                        text = "▱"
+                        textSize = 22f
                         gravity = Gravity.CENTER
-                        setTextColor(0xFFBFC6CE.toInt())
+                        setTextColor(0xFFB8C6D8.toInt())
                         background = GradientDrawable().apply {
-                            setColor(0xFF252A30.toInt())
-                            cornerRadius = dp(12).toFloat()
+                            setColor(0xFF1D2630.toInt())
+                            cornerRadius = dp(11).toFloat()
                         }
-                        setPadding(dp(9), dp(8), dp(9), dp(8))
-                        layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) }
+                        setPadding(dp(10), dp(8), dp(10), dp(8))
+                        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) }
                     })
                     val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     labels.addView(TextView(this).apply {
                         text = folder.substringAfterLast('/').ifBlank { "Almacenamiento interno" }
-                        textSize = 14f
+                        textSize = 15f
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                        setTextColor(0xFFF3F3F3.toInt())
+                        setTextColor(0xFFF4F5F7.toInt())
                     })
                     labels.addView(TextView(this).apply {
                         text = if (items.size == 1) "1 vídeo" else "${items.size} vídeos"
-                        textSize = 11f
-                        setTextColor(0xFF999999.toInt())
-                        setPadding(0, dp(3), 0, 0)
+                        textSize = 12f
+                        setTextColor(0xFF9299A3.toInt())
+                        setPadding(0, dp(4), 0, 0)
                     })
-                    tile.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-                    tile.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(0xFF777777.toInt()) })
-                    libraryList.addView(tile, GridLayout.LayoutParams().apply {
-                        width = 0; height = -2
-                        columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                        setMargins(dp(5), dp(5), dp(5), dp(5))
+                    row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+                    row.addView(TextView(this).apply {
+                        text = "›"
+                        textSize = 25f
+                        setTextColor(0xFF747D89.toInt())
+                        gravity = Gravity.CENTER
+                    }, LinearLayout.LayoutParams(dp(28), -2))
+                    val group = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(row, LinearLayout.LayoutParams(-1, -2))
+                        addView(View(this@MainActivity).apply { setBackgroundColor(0xFF24272B.toInt()) },
+                            LinearLayout.LayoutParams(-1, dp(1)))
+                    }
+                    libraryList.addView(group, GridLayout.LayoutParams().apply {
+                        width = -1
+                        height = -2
+                        columnSpec = GridLayout.spec(0)
                     })
-                }
-            } else {
+                }            } else {
                 videos.filter { folderPath == null || it.folder == folderPath }.forEach { item ->
                     libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size))
                 }
