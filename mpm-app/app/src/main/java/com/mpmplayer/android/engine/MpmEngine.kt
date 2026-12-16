@@ -148,6 +148,13 @@ object MpmEngine {
 
     @Synchronized fun command(arguments: Array<out String>) = commandLocked(arguments)
 
+    // Queue expensive commands (such as screenshots) on libmpv's core thread.
+    // Unlike mpv_command(), this returns immediately so the GL render loop is not held.
+    @Synchronized fun commandAsync(arguments: Array<out String>) {
+        val result = nativeCommandAsync(requireHandleLocked(), arguments)
+        check(result >= 0) { "libmpv rechazó la orden asíncrona '${arguments.firstOrNull() ?: "?"}': $result" }
+    }
+
     /**
      * Run frame stepping away from the UI thread.
      * A small single-threaded queue preserves rapid taps and their order without
@@ -205,6 +212,7 @@ object MpmEngine {
     @JvmStatic private external fun nativeDestroy(handle: Long): Boolean
     @JvmStatic private external fun nativeSetOptionString(handle: Long, name: String, value: String): Int
     @JvmStatic private external fun nativeCommand(handle: Long, arguments: Array<out String>): Int
+    @JvmStatic private external fun nativeCommandAsync(handle: Long, arguments: Array<out String>): Int
     @JvmStatic private external fun nativeGetPropertyInt(handle: Long, name: String): Int?
     @JvmStatic private external fun nativeSetPropertyInt(handle: Long, name: String, value: Int)
     @JvmStatic private external fun nativeGetPropertyDouble(handle: Long, name: String): Double?
