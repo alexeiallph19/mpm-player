@@ -1086,7 +1086,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showPlaybackTools() {
-        val items = arrayOf("Velocidad", "Repetición A-B", "Repetir archivo", "Temporizador", "Reanudar al abrir", "Fotograma siguiente", "Fotograma anterior", "Capturar fotograma")
+        val items = arrayOf("Velocidad", "Repetición A-B", "Repetir archivo", "Temporizador", "Reanudar al abrir", "Capturar fotograma")
         AlertDialog.Builder(this).setTitle("REPRODUCCIÓN").setItems(items) { _, which ->
             when (which) {
                 0 -> showPlaybackSpeed()
