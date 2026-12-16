@@ -160,7 +160,16 @@ class MainActivity : AppCompatActivity() {
             bottomNavigation.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
         }
         root.addView(bottomNavigation)
+        // Keep app navigation above Android's system navigation area.
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            val bottomInset = if (Build.VERSION.SDK_INT >= 30)
+                insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
+            else insets.systemWindowInsetBottom
+            view.setPadding(0, 0, 0, bottomInset)
+            insets
+        }
         setContentView(root)
+        root.requestApplyInsets()
         renderTab("home")
     }
 
@@ -375,11 +384,11 @@ class MainActivity : AppCompatActivity() {
                     val tile = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding(dp(14), dp(15), dp(10), dp(15))
+                        setPadding(dp(13), dp(14), dp(10), dp(14))
                         background = GradientDrawable().apply {
-                            setColor(0xFF171717.toInt())
-                            setStroke(dp(1), 0xFF303030.toInt())
-                            cornerRadius = dp(10).toFloat()
+                            setColor(0xFF191919.toInt())
+                            setStroke(dp(1), 0xFF292929.toInt())
+                            cornerRadius = dp(16).toFloat()
                         }
                         isClickable = true
                         isFocusable = true
@@ -390,9 +399,15 @@ class MainActivity : AppCompatActivity() {
                     }
                     tile.addView(TextView(this).apply {
                         text = "▰"
-                        textSize = 25f
-                        setTextColor(0xFFBDBDBD.toInt())
-                        setPadding(0, 0, dp(12), 0)
+                        textSize = 21f
+                        gravity = Gravity.CENTER
+                        setTextColor(0xFFBFC6CE.toInt())
+                        background = GradientDrawable().apply {
+                            setColor(0xFF252A30.toInt())
+                            cornerRadius = dp(12).toFloat()
+                        }
+                        setPadding(dp(9), dp(8), dp(9), dp(8))
+                        layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) }
                     })
                     val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                     labels.addView(TextView(this).apply {
@@ -404,7 +419,7 @@ class MainActivity : AppCompatActivity() {
                         setTextColor(0xFFF3F3F3.toInt())
                     })
                     labels.addView(TextView(this).apply {
-                        text = "${items.size} vídeos"
+                        text = if (items.size == 1) "1 vídeo" else "${items.size} vídeos"
                         textSize = 11f
                         setTextColor(0xFF999999.toInt())
                         setPadding(0, dp(3), 0, 0)
