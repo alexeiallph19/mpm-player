@@ -84,6 +84,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var contentPage: LinearLayout
     private var currentTab: String = "home"
+    private lateinit var bottomNavigation: LinearLayout
 
     private fun showHome() {
         val root = LinearLayout(this).apply {
@@ -127,7 +128,7 @@ class MainActivity : AppCompatActivity() {
             addView(contentPage)
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val bottom = LinearLayout(this).apply {
+        bottomNavigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(8), dp(8), dp(10))
@@ -135,6 +136,7 @@ class MainActivity : AppCompatActivity() {
         }
         listOf("home" to "INICIO", "videos" to "VIDEOS", "folders" to "CARPETAS", "settings" to "AJUSTES").forEach { (tab, label) ->
             val item = LinearLayout(this).apply {
+                tag = tab
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(dp(5), dp(7), dp(5), dp(6))
@@ -157,13 +159,23 @@ class MainActivity : AppCompatActivity() {
             })
             bottom.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        root.addView(bottom)
+        root.addView(bottomNavigation)
         setContentView(root)
         renderTab("home")
     }
 
     private fun renderTab(tab: String) {
         currentTab = tab
+        if (::bottomNavigation.isInitialized) {
+            for (i in 0 until bottomNavigation.childCount) {
+                val item = bottomNavigation.getChildAt(i)
+                val selected = item.tag == tab
+                if (item is LinearLayout && item.childCount >= 2) {
+                    (item.getChildAt(0) as? TextView)?.setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFF858585.toInt())
+                    (item.getChildAt(1) as? TextView)?.setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFF858585.toInt())
+                }
+            }
+        }
         contentPage.removeAllViews()
         libraryList = GridLayout(this).apply {
             columnCount = (resources.configuration.screenWidthDp / 170).coerceIn(2, 4)
@@ -177,7 +189,7 @@ class MainActivity : AppCompatActivity() {
                     text = "Tus vídeos"
                     textSize = 27f
                     setTextColor(0xFFF2F2F2.toInt())
-                    typeface = Typeface.create("sans-serif", Typeface.MEDIUM)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     setPadding(0, dp(5), 0, dp(8))
                 })
                 libraryStatus = TextView(this).apply {
@@ -294,7 +306,7 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onResume() {
         super.onResume()
-        if (::libraryList.isInitialized && hasLibraryPermission()) refreshActiveSection()
+        if (::libraryList.isInitialized && ::libraryStatus.isInitialized && currentTab == "videos" && hasLibraryPermission()) refreshActiveSection()
     }
     private fun hasLibraryPermission(): Boolean {
         val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
