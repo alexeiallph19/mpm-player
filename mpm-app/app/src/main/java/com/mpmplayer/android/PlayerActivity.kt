@@ -1176,9 +1176,7 @@ class PlayerActivity : AppCompatActivity() {
                     val completed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                     contentResolver.update(uri, completed, null, null)
                     runOnUiThread {
-                        if (!isFinishing && !isDestroyed) {
-                            android.widget.Toast.makeText(this, "Captura guardada en Descargas", android.widget.Toast.LENGTH_SHORT).show()
-                        }
+                        if (!isFinishing && !isDestroyed) showCapturePreview(uri)
                     }
                 } catch (error: Exception) {
                     contentResolver.delete(uri, null, null)
@@ -1194,6 +1192,69 @@ class PlayerActivity : AppCompatActivity() {
                 tempFile.delete()
             }
         }
+    }
+
+    private fun showCapturePreview(uri: Uri) {
+        val preview = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(8), dp(14), dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xEE17191D.toInt())
+                setStroke(dp(1), 0xFF42464D.toInt())
+                cornerRadius = dp(12).toFloat()
+            }
+            elevation = dp(10).toFloat()
+            isClickable = true
+            setOnClickListener {
+                try {
+                    val view = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "image/png")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(view)
+                } catch (_: Exception) { }
+            }
+        }
+        val thumb = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Vista previa de la captura"
+            try {
+                if (Build.VERSION.SDK_INT >= 29) setImageBitmap(contentResolver.loadThumbnail(uri, android.util.Size(dp(104), dp(64)), null))
+            } catch (_: Exception) { }
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(7).toFloat() }
+            clipToOutline = true
+        }
+        preview.addView(thumb, LinearLayout.LayoutParams(dp(104), dp(64)))
+        val label = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+            addView(TextView(this@PlayerActivity).apply {
+                text = "Captura guardada"
+                textSize = 12f
+                setTextColor(0xFFF4F4F4.toInt())
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            })
+            addView(TextView(this@PlayerActivity).apply {
+                text = "Toca para ver · Descargas"
+                textSize = 10f
+                setTextColor(0xFFB0B4BA.toInt())
+                setPadding(0, dp(3), 0, 0)
+            })
+        }
+        preview.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+        val params = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(dp(14), 0, dp(14), dp(30))
+        }
+        val old = playerRoot.findViewWithTag<View>("mpm_capture_preview")
+        if (old != null) playerRoot.removeView(old)
+        preview.tag = "mpm_capture_preview"
+        playerRoot.addView(preview, params)
+        handler.postDelayed({
+            if (!isFinishing && !isDestroyed && preview.parent === playerRoot) {
+                preview.animate().alpha(0f).setDuration(220).withEndAction { playerRoot.removeView(preview) }.start()
+            }
+        }, 2600L)
     }
 
     /**
