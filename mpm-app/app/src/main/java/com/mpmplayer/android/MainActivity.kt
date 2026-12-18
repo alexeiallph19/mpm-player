@@ -308,6 +308,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @Deprecated("Use OnBackPressedDispatcher")
+    override fun onBackPressed() {
+        if (currentTab == "videos" && selectedMediaFolder != null) {
+            selectedMediaFolder = null
+            loadLibrary("all")
+        } else if (currentTab == "videos" && activeSection != "all") {
+            selectSection("all")
+        } else if (currentTab != "home") {
+            renderTab("home")
+        } else {
+            super.onBackPressed()
+        }
+    }
+
     private fun checkLibraryPermission() {
         val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
         if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) loadLibrary()
@@ -390,7 +404,7 @@ class MainActivity : AppCompatActivity() {
                         setBackgroundResource(android.R.drawable.list_selector_background)
                         setOnClickListener {
                             selectedMediaFolder = folder
-                            showMediaStoreFolderContents(folder)
+                            loadLibrary("all")
                         }
                     }
                     row.addView(TextView(this).apply {
@@ -440,7 +454,24 @@ class MainActivity : AppCompatActivity() {
                     })
                 }
             } else {
-                videos.filter { folderPath == null || it.folder == folderPath }.forEach { item ->
+                val back = TextView(this).apply {
+                    text = "‹   Todas las carpetas"
+                    textSize = 13f
+                    setTextColor(0xFFE0E0E0.toInt())
+                    setPadding(dp(8), dp(12), dp(8), dp(12))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        selectedMediaFolder = null
+                        loadLibrary("all")
+                    }
+                }
+                libraryList.addView(back, GridLayout.LayoutParams().apply {
+                    width = -1
+                    height = -2
+                    columnSpec = GridLayout.spec(0)
+                })
+                videos.filter { folderPath == null || it.folder.equals(folderPath, true) }.forEach { item ->
                     libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size))
                 }
             }
@@ -455,43 +486,9 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) { libraryStatus.text = "Error al leer vídeos: ${e.localizedMessage}" }
     }
     private fun showMediaStoreFolderContents(folder: String) {
-        libraryList.removeAllViews()
-        val back = TextView(this).apply {
-            text = "‹   Todas las carpetas"
-            textSize = 13f
-            setTextColor(0xFFE0E0E0.toInt())
-            setPadding(dp(8), dp(12), dp(8), dp(12))
-            isClickable = true
-            setOnClickListener {
-                selectedMediaFolder = null
-                loadLibrary("all")
-            }
-        }
-        libraryList.addView(back, GridLayout.LayoutParams().apply {
-            width = -1; height = -2
-            columnSpec = GridLayout.spec(0, libraryList.columnCount.coerceAtLeast(1))
-        })
-        val cols = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.SIZE, MediaStore.Video.Media.RELATIVE_PATH)
-        var count = 0
-        try {
-            contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null, MediaStore.Video.Media.DISPLAY_NAME + " COLLATE NOCASE ASC")?.use { c ->
-                val id = c.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
-                val name = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
-                val duration = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
-                val size = c.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
-                val path = c.getColumnIndexOrThrow(MediaStore.Video.Media.RELATIVE_PATH)
-                while (c.moveToNext()) {
-                    val relative = c.getString(path).orEmpty().trimEnd('/')
-                    if (!relative.equals(folder, true)) continue
-                    val uri = Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getLong(id).toString())
-                    libraryList.addView(mediaRow(uri, c.getString(name) ?: "Vídeo", c.getLong(duration), c.getLong(size)))
-                    count++
-                }
-            }
-            libraryStatus.text = "${folder.substringAfterLast('/')} · $count vídeos"
-        } catch (e: Exception) {
-            libraryStatus.text = "No se pudo abrir la carpeta: ${e.localizedMessage}"
-        }
+        selectedMediaFolder = folder
+        activeSection = "all"
+        loadLibrary("all")
     }
 
     private fun showFolderContents(tree: Uri) {
