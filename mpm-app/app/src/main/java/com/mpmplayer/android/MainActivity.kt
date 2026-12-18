@@ -21,7 +21,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.text.InputType
 import android.widget.EditText
 
@@ -40,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var permissionRow: View
     private var activeSection: String = "all"
     private var selectedMediaFolder: String? = null
+    private var folderReturnSection: String = "folders"
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let {
             try { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: SecurityException) {}
@@ -209,7 +210,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 contentPage.addView(libraryStatus)
                 val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                listOf("TODO" to "all", "DESCARGAS" to "downloads", "FAVORITOS" to "favorites", "HISTORIAL" to "history").forEach { (label, section) ->
+                listOf("VÍDEOS" to "all", "CARPETAS" to "folders", "DESCARGAS" to "downloads", "FAVORITOS" to "favorites", "HISTORIAL" to "history").forEach { (label, section) ->
                     chips.addView(sectionChip(label, section))
                 }
                 contentPage.addView(android.widget.HorizontalScrollView(this).apply {
@@ -312,7 +313,8 @@ class MainActivity : AppCompatActivity() {
     override fun onBackPressed() {
         if (currentTab == "videos" && selectedMediaFolder != null) {
             selectedMediaFolder = null
-            loadLibrary("all")
+            activeSection = folderReturnSection
+            loadLibrary(folderReturnSection)
         } else if (currentTab == "videos" && activeSection != "all") {
             selectSection("all")
         } else if (currentTab != "home") {
@@ -340,7 +342,7 @@ class MainActivity : AppCompatActivity() {
             "favorites" -> showSavedMedia("library_favorites", "Favoritos")
             "history" -> showSavedMedia("library_history", "Historial")
             "downloads" -> loadLibrary("downloads")
-            "folders" -> { libraryList.removeAllViews(); libraryStatus.text = "Elige una carpeta para explorar sus vídeos."; }
+            "folders" -> loadLibrary("folders")
             else -> loadLibrary("all")
         }
     }
@@ -348,7 +350,7 @@ class MainActivity : AppCompatActivity() {
         activeSection = section
         when (section) {
             "downloads" -> loadLibrary("downloads")
-            "folders" -> folderPicker.launch(null)
+            "folders" -> loadLibrary("folders")
             "favorites" -> showSavedMedia("library_favorites", "Favoritos")
             "history" -> showSavedMedia("library_history", "Historial")
             else -> loadLibrary("all")
@@ -392,7 +394,7 @@ class MainActivity : AppCompatActivity() {
             }
             val columns = libraryList.columnCount.coerceAtLeast(1)
             val folderPath = selectedMediaFolder
-            if (section == "all" && folderPath == null) {
+            if (section == "folders" && folderPath == null) {
                 val groups = videos.groupBy { it.folder }
                 groups.toSortedMap(String.CASE_INSENSITIVE_ORDER).forEach { (folder, items) ->
                     val row = LinearLayout(this).apply {
@@ -401,9 +403,11 @@ class MainActivity : AppCompatActivity() {
                         setPadding(dp(4), dp(13), dp(4), dp(13))
                         isClickable = true
                         isFocusable = true
-                        setBackgroundResource(android.R.drawable.list_selector_background)
+                        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22FFFFFF), GradientDrawable().apply { setColor(0xFF15171B.toInt()); cornerRadius = dp(12).toFloat() }, null)
                         setOnClickListener {
+                            folderReturnSection = "folders"
                             selectedMediaFolder = folder
+                            activeSection = "all"
                             loadLibrary("all")
                         }
                     }
@@ -463,7 +467,8 @@ class MainActivity : AppCompatActivity() {
                     isFocusable = true
                     setOnClickListener {
                         selectedMediaFolder = null
-                        loadLibrary("all")
+                        activeSection = folderReturnSection
+                        loadLibrary(folderReturnSection)
                     }
                 }
                 libraryList.addView(back, GridLayout.LayoutParams().apply {
@@ -475,9 +480,10 @@ class MainActivity : AppCompatActivity() {
                     libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size))
                 }
             }
-            val count = if (folderPath == null) videos.size else videos.count { it.folder == folderPath }
+            val count = if (folderPath == null) videos.size else videos.count { it.folder.equals(folderPath, true) || it.folder.substringAfterLast('/').equals(folderPath.substringAfterLast('/'), true) }
             libraryStatus.text = when {
                 count == 0 -> if (section == "downloads") "No hay vídeos en Descargas." else "No se encontraron vídeos."
+                section == "folders" -> "${videos.map { it.folder }.distinct().size} carpetas disponibles"
                 section == "downloads" -> "$count vídeos descargados"
                 folderPath != null -> "$folderPath · $count vídeos"
                 else -> "${videos.map { it.folder }.distinct().size} carpetas · $count vídeos"
@@ -517,7 +523,7 @@ class MainActivity : AppCompatActivity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(7), dp(7), dp(7), dp(9))
-            background = GradientDrawable().apply { setColor(0xFF151515.toInt()); setStroke(dp(1), 0xFF292929.toInt()); cornerRadius = dp(5).toFloat() }
+            background = GradientDrawable().apply { setColor(0xFF151515.toInt()); setStroke(dp(1), 0xFF292929.toInt()); cornerRadius = dp(12).toFloat() }
             isClickable = true; isFocusable = true; setOnClickListener { launchPlayer(uri) }
         }
         val preview = FrameLayout(this).apply { setBackgroundColor(0xFF242424.toInt()) }
@@ -571,7 +577,7 @@ class MainActivity : AppCompatActivity() {
         val keys = arrayOf("recent", "name", "size")
         val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
         val selected = keys.indexOf(prefs.getString("library_sort", "recent")).coerceAtLeast(0)
-        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Ordenar biblioteca")
+        MaterialAlertDialogBuilder(this).setTitle("Ordenar biblioteca")
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 prefs.edit().putString("library_sort", keys[which]).apply()
                 dialog.dismiss()

@@ -24,7 +24,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import com.mpmplayer.android.engine.MpmEngine
 import com.mpmplayer.android.engine.MpmVideoSurface
@@ -522,7 +522,7 @@ class PlayerActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed) return
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
-            AlertDialog.Builder(this)
+            MaterialAlertDialogBuilder(this)
                 .setTitle("MPM Player")
                 .setMessage(message)
                 .setCancelable(false)
@@ -1174,7 +1174,8 @@ class PlayerActivity : AppCompatActivity() {
                     contentResolver.openOutputStream(uri, "w")?.use { output ->
                         tempFile.inputStream().use { input -> input.copyTo(output) }
                     } ?: throw IllegalStateException("No se pudo escribir la captura")
-                    val thumbnail = android.graphics.BitmapFactory.decodeFile(tempFile.absolutePath)
+                    val previewOptions = android.graphics.BitmapFactory.Options().apply { inSampleSize = 4; inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 }
+                    val thumbnail = android.graphics.BitmapFactory.decodeFile(tempFile.absolutePath, previewOptions)
                     val completed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                     contentResolver.update(uri, completed, null, null)
                     runOnUiThread {

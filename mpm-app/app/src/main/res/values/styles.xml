@@ -1,5 +1,5 @@
 <resources>
-    <style name="MPMTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="MPMTheme" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">#171717</item>
         <item name="colorPrimaryDark">#080808</item>
         <item name="colorPrimaryVariant">#080808</item>
@@ -19,11 +19,15 @@
         <item name="android:statusBarColor">#090909</item>
         <item name="android:navigationBarColor">#090909</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="alertDialogTheme">@style/MPMAlertDialogTheme</item>
-        <item name="android:alertDialogTheme">@style/MPMAlertDialogTheme</item>
+        <item name="materialAlertDialogTheme">@style/MPMMaterialAlertDialogTheme</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
-    <style name="MPMAlertDialogTheme" parent="Theme.AppCompat.Dialog.Alert">
+    <style name="MPMMaterialAlertDialogTheme" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">#1B1D22</item>
+        <item name="colorOnSurface">#F2F2F2</item>
+        <item name="colorSurfaceVariant">#292D35</item>
+        <item name="shapeAppearanceMedium">@style/MPMDialogShape</item>
         <item name="colorBackgroundFloating">#191919</item>
         <item name="android:colorBackground">#191919</item>
         <item name="android:windowBackground">#191919</item>
@@ -33,5 +37,9 @@
         <item name="android:colorAccent">#F2F2F2</item>
         <item name="colorControlNormal">#D0D0D0</item>
         <item name="colorControlActivated">#F2F2F2</item>
+    </style>
+<style name="MPMDialogShape" parent="ShapeAppearance.Material3.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
     </style>
 </resources>

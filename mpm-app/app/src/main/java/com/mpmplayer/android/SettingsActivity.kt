@@ -9,6 +9,7 @@ import android.widget.ScrollView
 import androidx.appcompat.widget.SwitchCompat
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,11 +53,11 @@ class SettingsActivity : AppCompatActivity() {
         page.addView(TextView(this).apply {
             text = "Sensibilidad de los gestos: " + prefs.getInt("gesture_sensitivity", 100) + "%   ›"
             textSize = 12f; setTextColor(0xFFEAEAEA.toInt()); setPadding(dp(13), dp(16), dp(13), dp(16))
-            background = GradientDrawable().apply { setColor(0xFF151515.toInt()); setStroke(dp(1), 0xFF2D2D2D.toInt()); cornerRadius = dp(5).toFloat() }
+            background = GradientDrawable().apply { setColor(0xFF151515.toInt()); setStroke(dp(1), 0xFF2D2D2D.toInt()); cornerRadius = dp(12).toFloat() }
             setOnClickListener {
                 val levels = intArrayOf(50, 75, 100, 125, 150, 175, 200)
                 val labels = levels.map { "$it%" }.toTypedArray()
-                androidx.appcompat.app.AlertDialog.Builder(this@SettingsActivity).setTitle("Sensibilidad de gestos")
+                MaterialAlertDialogBuilder(this@SettingsActivity).setTitle("Sensibilidad de gestos")
                     .setSingleChoiceItems(labels, levels.indexOf(prefs.getInt("gesture_sensitivity", 100)).coerceAtLeast(0)) { dialog, which ->
                         prefs.edit().putInt("gesture_sensitivity", levels[which]).apply()
                         text = "Sensibilidad de los gestos: " + levels[which] + "%   ›"
@@ -125,7 +126,7 @@ class SettingsActivity : AppCompatActivity() {
             background = GradientDrawable().apply {
                 setColor(0xFF151515.toInt())
                 setStroke(dp(1), 0xFF2D2D2D.toInt())
-                cornerRadius = dp(3).toFloat()
+                cornerRadius = dp(12).toFloat()
             }
         }
         val textColumn = LinearLayout(this).apply {
@@ -146,6 +147,8 @@ class SettingsActivity : AppCompatActivity() {
         row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(SwitchCompat(this).apply {
             isChecked = prefs.getBoolean(key, default)
+            thumbTintList = android.content.res.ColorStateList.valueOf(0xFFF2F2F2.toInt())
+            trackTintList = android.content.res.ColorStateList.valueOf(0xFF596273.toInt())
             setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
         })
         row.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
