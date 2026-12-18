@@ -187,7 +187,7 @@ class MainActivity : AppCompatActivity() {
         }
         contentPage.removeAllViews()
         libraryList = GridLayout(this).apply {
-            columnCount = 1
+            columnCount = 2
             useDefaultMargins = false
             alignmentMode = GridLayout.ALIGN_BOUNDS
         }
@@ -450,7 +450,7 @@ class MainActivity : AppCompatActivity() {
                     libraryList.addView(group, GridLayout.LayoutParams().apply {
                         width = -1
                         height = -2
-                        columnSpec = GridLayout.spec(0)
+                        columnSpec = GridLayout.spec(0, 2)
                     })
                 }
             } else {
@@ -469,7 +469,7 @@ class MainActivity : AppCompatActivity() {
                 libraryList.addView(back, GridLayout.LayoutParams().apply {
                     width = -1
                     height = -2
-                    columnSpec = GridLayout.spec(0)
+                    columnSpec = GridLayout.spec(0, 2)
                 })
                 videos.filter { folderPath == null || it.folder.equals(folderPath, true) }.forEach { item ->
                     libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size))
