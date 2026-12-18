@@ -341,7 +341,7 @@ class MainActivity : AppCompatActivity() {
             "history" -> showSavedMedia("library_history", "Historial")
             "downloads" -> loadLibrary("downloads")
             "folders" -> { libraryList.removeAllViews(); libraryStatus.text = "Elige una carpeta para explorar sus vídeos."; }
-            else -> { selectedMediaFolder = null; loadLibrary("all") }
+            else -> loadLibrary("all")
         }
     }
     private fun selectSection(section: String) {
