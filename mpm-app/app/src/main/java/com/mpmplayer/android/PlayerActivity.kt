@@ -1150,16 +1150,16 @@ class PlayerActivity : AppCompatActivity() {
                 // Keep the screenshot command and file operations off the UI thread.
                 if (!initialized || isFinishing || isDestroyed) return@execute
                 MpmEngine.commandAsync(arrayOf("screenshot-to-file", tempFile.absolutePath, "video"))
-                var stableChecks = 0
                 var previousLength = 0L
+                var stable = false
                 val deadline = System.currentTimeMillis() + 7000L
-                while (System.currentTimeMillis() < deadline && stableChecks < 2) {
-                    Thread.sleep(120L)
+                while (System.currentTimeMillis() < deadline && !stable) {
+                    Thread.sleep(45L)
                     val length = if (tempFile.exists()) tempFile.length() else 0L
-                    if (length > 0L && length == previousLength) stableChecks++ else stableChecks = 0
+                    if (length > 0L && length == previousLength) stable = true
                     previousLength = length
                 }
-                if (!tempFile.exists() || tempFile.length() <= 0L || stableChecks < 2) {
+                if (!tempFile.exists() || tempFile.length() <= 0L || !stable) {
                     throw IllegalStateException("El motor no generó la imagen a tiempo")
                 }
                 val values = ContentValues().apply {
@@ -1174,11 +1174,9 @@ class PlayerActivity : AppCompatActivity() {
                     contentResolver.openOutputStream(uri, "w")?.use { output ->
                         tempFile.inputStream().use { input -> input.copyTo(output) }
                     } ?: throw IllegalStateException("No se pudo escribir la captura")
+                    val thumbnail = android.graphics.BitmapFactory.decodeFile(tempFile.absolutePath)
                     val completed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                     contentResolver.update(uri, completed, null, null)
-                    val thumbnail = if (Build.VERSION.SDK_INT >= 29) {
-                        runCatching { contentResolver.loadThumbnail(uri, android.util.Size(dp(208), dp(128)), null) }.getOrNull()
-                    } else null
                     runOnUiThread {
                         if (!isFinishing && !isDestroyed) showCapturePreview(uri, thumbnail)
                     }
