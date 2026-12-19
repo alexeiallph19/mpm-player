@@ -84,7 +84,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var contentPage: LinearLayout
-    private var currentTab: String = "folders"
+    private var currentTab: String = "videos"
     private lateinit var bottomNavigation: LinearLayout
 
     private fun showHome() {
@@ -135,7 +135,8 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(8), dp(8), dp(8), dp(10))
             setBackgroundColor(0xFF101010.toInt())
         }
-        listOf("folders" to "BIBLIOTECA", "videos" to "VÍDEOS", "settings" to "AJUSTES").forEach { (tab, label) ->
+        // One media destination only: the library opens directly on video thumbnails.
+        listOf("videos" to "BIBLIOTECA", "settings" to "AJUSTES").forEach { (tab, label) ->
             val item = LinearLayout(this).apply {
                 tag = tab
                 orientation = LinearLayout.VERTICAL
@@ -171,7 +172,7 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(root)
         root.requestApplyInsets()
-        renderTab("folders")
+        renderTab("videos")
     }
 
     private fun renderTab(tab: String) {
@@ -210,7 +211,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 contentPage.addView(libraryStatus)
                 val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                listOf("TODOS" to "all", "DESCARGAS" to "downloads", "FAVORITOS" to "favorites", "HISTORIAL" to "history").forEach { (label, section) ->
+                listOf("TODOS" to "all", "CARPETAS" to "folders", "DESCARGAS" to "downloads", "FAVORITOS" to "favorites", "HISTORIAL" to "history").forEach { (label, section) ->
                     chips.addView(sectionChip(label, section))
                 }
                 contentPage.addView(android.widget.HorizontalScrollView(this).apply {

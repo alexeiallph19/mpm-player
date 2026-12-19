@@ -543,10 +543,11 @@ class PlayerActivity : AppCompatActivity() {
         option("vo", "libmpv")
         option("opengl-es", "yes")
         // Let mpv select hardware decoding per device and codec; AV1 falls back when unsupported.
-        option(
-            "hwdec",
-            if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no"
-        )
+        val decoderMode = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+            .getString("decoder_mode", null)
+            ?: if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no"
+        Log.i("MPMPlayer", "Modo de decodificación solicitado: $decoderMode")
+        option("hwdec", decoderMode)
         option("ao", "audiotrack")
         option("user-agent", "Mozilla/5.0 (Linux; Android 15; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
         option("network-timeout", "30")
@@ -901,23 +902,22 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showPlayerMenu() {
-        val items = arrayOf("Reproducción", "Decodificador", "Audio", "Subtítulos", "Vídeo", "Interfaz",
+        val items = arrayOf("Reproducción", "Audio", "Subtítulos", "Vídeo", "Interfaz",
             "Información del archivo", if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos",
             "Marcadores", "Capítulos", "Configuración general", "Salir")
         MaterialAlertDialogBuilder(this).setTitle("MPM Player").setItems(items) { _, which ->
             when (which) {
                 0 -> showPlaybackTools()
-                1 -> showDecoderMode()
-                2 -> showAudioTools()
-                3 -> showSubtitleTools()
-                4 -> showVideoTools()
-                5 -> showInterfaceTools()
-                6 -> showMediaInfo()
-                7 -> toggleFavorite()
-                8 -> showBookmarks()
-                9 -> showChapters()
-                10 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
-                11 -> finish()
+                1 -> showAudioTools()
+                2 -> showSubtitleTools()
+                3 -> showVideoTools()
+                4 -> showInterfaceTools()
+                5 -> showMediaInfo()
+                6 -> toggleFavorite()
+                7 -> showBookmarks()
+                8 -> showChapters()
+                9 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                10 -> finish()
             }
         }.show()
     }
@@ -1180,18 +1180,12 @@ class PlayerActivity : AppCompatActivity() {
                 if (tempFile.exists()) tempFile.delete()
                 // Keep the screenshot command and file operations off the UI thread.
                 if (!initialized || isFinishing || isDestroyed) return@execute
-                MpmEngine.commandAsync(arrayOf("screenshot-to-file", tempFile.absolutePath, "video"))
-                var previousLength = 0L
-                var stable = false
-                val deadline = System.currentTimeMillis() + 7000L
-                while (System.currentTimeMillis() < deadline && !stable) {
-                    Thread.sleep(45L)
-                    val length = if (tempFile.exists()) tempFile.length() else 0L
-                    if (length > 0L && length == previousLength) stable = true
-                    previousLength = length
-                }
-                if (!tempFile.exists() || tempFile.length() <= 0L || !stable) {
-                    throw IllegalStateException("El motor no generó la imagen a tiempo")
+                // mpv's synchronous screenshot command returns after the image has
+                // been written. Do not poll file length: a short-lived unchanged
+                // size is not proof that the screenshot command has completed.
+                MpmEngine.command(arrayOf("screenshot-to-file", tempFile.absolutePath, "video"))
+                if (!tempFile.isFile || tempFile.length() <= 0L) {
+                    throw IllegalStateException("libmpv no generó el archivo de captura")
                 }
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, "MPM-$stamp.png")
@@ -1442,16 +1436,17 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showVideoTools() {
         MaterialAlertDialogBuilder(this).setTitle("VÍDEO")
-            .setItems(arrayOf("Brillo", "Contraste", "Saturación", "Relación de aspecto", "Rotación")) { _, which ->
+            .setItems(arrayOf("Decodificación", "Brillo", "Contraste", "Saturación", "Relación de aspecto", "Rotación")) { _, which ->
                 when (which) {
-                    0 -> showVideoAdjustment("Brillo", "brightness")
-                    1 -> showVideoAdjustment("Contraste", "contrast")
-                    2 -> showVideoAdjustment("Saturación", "saturation")
-                    3 -> MaterialAlertDialogBuilder(this).setTitle("Relación de aspecto")
+                    0 -> showDecoderMode()
+                    1 -> showVideoAdjustment("Brillo", "brightness")
+                    2 -> showVideoAdjustment("Contraste", "contrast")
+                    3 -> showVideoAdjustment("Saturación", "saturation")
+                    4 -> MaterialAlertDialogBuilder(this).setTitle("Relación de aspecto")
                         .setItems(arrayOf("Automático", "16:9", "4:3", "21:9")) { _, i ->
                             MpmEngine.setPropertyString("video-aspect-override", arrayOf("-1", "16:9", "4:3", "21:9")[i])
                         }.show()
-                    4 -> MaterialAlertDialogBuilder(this).setTitle("Rotación")
+                    5 -> MaterialAlertDialogBuilder(this).setTitle("Rotación")
                         .setItems(arrayOf("0°", "90°", "180°", "270°")) { _, i ->
                             MpmEngine.setPropertyInt("video-rotate", intArrayOf(0, 90, 180, 270)[i])
                         }.show()
