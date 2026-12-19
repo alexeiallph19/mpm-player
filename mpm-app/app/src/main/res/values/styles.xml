@@ -27,7 +27,6 @@
         <item name="colorSurface">#1B1D22</item>
         <item name="colorOnSurface">#F2F2F2</item>
         <item name="colorSurfaceVariant">#292D35</item>
-        <item name="shapeAppearanceMedium">@style/MPMDialogShape</item>
         <item name="colorBackgroundFloating">#191919</item>
         <item name="android:colorBackground">#191919</item>
         <item name="android:windowBackground">#191919</item>
@@ -37,9 +36,5 @@
         <item name="android:colorAccent">#F2F2F2</item>
         <item name="colorControlNormal">#D0D0D0</item>
         <item name="colorControlActivated">#F2F2F2</item>
-    </style>
-<style name="MPMDialogShape" parent="ShapeAppearance.Material3.MediumComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">20dp</item>
     </style>
 </resources>

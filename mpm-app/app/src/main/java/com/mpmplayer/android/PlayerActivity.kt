@@ -903,7 +903,7 @@ class PlayerActivity : AppCompatActivity() {
         val items = arrayOf("Reproducción", "Audio", "Subtítulos", "Vídeo", "Interfaz",
             "Información del archivo", if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos",
             "Marcadores", "Capítulos", "Configuración general", "Salir")
-        AlertDialog.Builder(this).setTitle("MPM Player").setItems(items) { _, which ->
+        MaterialAlertDialogBuilder(this).setTitle("MPM Player").setItems(items) { _, which ->
             when (which) {
                 0 -> showPlaybackTools()
                 1 -> showAudioTools()
@@ -924,7 +924,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun showChapters() {
         val count = MpmEngine.getPropertyInt("chapter-list/count") ?: 0
         if (count <= 0) {
-            AlertDialog.Builder(this).setTitle("CAPÍTULOS")
+            MaterialAlertDialogBuilder(this).setTitle("CAPÍTULOS")
                 .setMessage("Este archivo no contiene capítulos detectables.")
                 .setPositiveButton("Aceptar", null).show()
             return
@@ -935,7 +935,7 @@ class PlayerActivity : AppCompatActivity() {
                 ?.takeIf { it.isNotBlank() } ?: "Capítulo " + (chapterIndex + 1)
             Triple(chapterIndex, start, label)
         }
-        AlertDialog.Builder(this).setTitle("CAPÍTULOS")
+        MaterialAlertDialogBuilder(this).setTitle("CAPÍTULOS")
             .setItems(chapters.map { (chapterIndex, chapterTime, chapterTitle) -> (chapterIndex + 1).toString() + ". " + chapterTitle + "  ·  " + time(chapterTime) }.toTypedArray()) { _, which ->
                 chapters.getOrNull(which)?.let { MpmEngine.command(arrayOf("seek", it.second.toString(), "absolute")) }
             }.setNegativeButton("Cerrar", null).show()
@@ -948,7 +948,7 @@ class PlayerActivity : AppCompatActivity() {
             .split("\n").mapNotNull { it.toIntOrNull() }.filter { it >= 0 }.toMutableList()
         val saved = readBookmarks()
         val labels = saved.mapIndexed { index, seconds -> "${time(seconds.toDouble())}  ·  Marcador ${index + 1}" }.toTypedArray()
-        val builder = AlertDialog.Builder(this).setTitle("MARCADORES")
+        val builder = MaterialAlertDialogBuilder(this).setTitle("MARCADORES")
         if (labels.isEmpty()) {
             builder.setMessage("Todavía no hay marcadores para este archivo.")
         } else {
@@ -1088,7 +1088,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showPlaybackTools() {
         val items = arrayOf("Velocidad", "Repetición A-B", "Repetir archivo", "Temporizador", "Reanudar al abrir", "Capturar fotograma")
-        AlertDialog.Builder(this).setTitle("REPRODUCCIÓN").setItems(items) { _, which ->
+        MaterialAlertDialogBuilder(this).setTitle("REPRODUCCIÓN").setItems(items) { _, which ->
             when (which) {
                 0 -> showPlaybackSpeed()
                 1 -> {
@@ -1125,7 +1125,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showSleepTimer() {
         val mins = intArrayOf(0, 15, 30, 45, 60, 90)
-        AlertDialog.Builder(this).setTitle("Pausar reproducción después de")
+        MaterialAlertDialogBuilder(this).setTitle("Pausar reproducción después de")
             .setItems(arrayOf("Desactivar", "15 minutos", "30 minutos", "45 minutos", "60 minutos", "90 minutos")) { _, which ->
                 sleepTimer?.let { handler.removeCallbacks(it) }
                 sleepTimer = null
@@ -1361,7 +1361,7 @@ class PlayerActivity : AppCompatActivity() {
             })
             layout.addView(row)
         }
-        AlertDialog.Builder(this).setTitle("ECUALIZADOR · 5 BANDAS")
+        MaterialAlertDialogBuilder(this).setTitle("ECUALIZADOR · 5 BANDAS")
             .setView(layout)
             .setNeutralButton("Restablecer") { _, _ ->
                 gains.indices.forEach { gains[it] = 0 }
@@ -1374,7 +1374,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showAudioTools() {
         val options = arrayOf("Ecualizador de 5 bandas", "Audio −0.1 s", "Audio +0.1 s", "Volumen máximo 125%", "Volumen máximo 150%", "Volumen máximo 200%", "Canales automáticos", "Estéreo", "5.1")
-        AlertDialog.Builder(this).setTitle("AUDIO").setItems(options) { _, which ->
+        MaterialAlertDialogBuilder(this).setTitle("AUDIO").setItems(options) { _, which ->
             when (which) {
                 0 -> showEqualizer()
                 1, 2 -> {
@@ -1397,7 +1397,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showSubtitleTools() {
-        AlertDialog.Builder(this).setTitle("SUBTÍTULOS")
+        MaterialAlertDialogBuilder(this).setTitle("SUBTÍTULOS")
             .setItems(arrayOf("Pistas y ajustes", "Fuente predeterminada", "Color blanco", "Color amarillo", "Contorno fino", "Contorno normal", "Contorno grueso")) { _, which ->
                 when (which) {
                     0 -> showTracks("sub")
@@ -1410,17 +1410,17 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showVideoTools() {
-        AlertDialog.Builder(this).setTitle("VÍDEO")
+        MaterialAlertDialogBuilder(this).setTitle("VÍDEO")
             .setItems(arrayOf("Brillo", "Contraste", "Saturación", "Relación de aspecto", "Rotación")) { _, which ->
                 when (which) {
                     0 -> showVideoAdjustment("Brillo", "brightness")
                     1 -> showVideoAdjustment("Contraste", "contrast")
                     2 -> showVideoAdjustment("Saturación", "saturation")
-                    3 -> AlertDialog.Builder(this).setTitle("Relación de aspecto")
+                    3 -> MaterialAlertDialogBuilder(this).setTitle("Relación de aspecto")
                         .setItems(arrayOf("Automático", "16:9", "4:3", "21:9")) { _, i ->
                             MpmEngine.setPropertyString("video-aspect-override", arrayOf("-1", "16:9", "4:3", "21:9")[i])
                         }.show()
-                    4 -> AlertDialog.Builder(this).setTitle("Rotación")
+                    4 -> MaterialAlertDialogBuilder(this).setTitle("Rotación")
                         .setItems(arrayOf("0°", "90°", "180°", "270°")) { _, i ->
                             MpmEngine.setPropertyInt("video-rotate", intArrayOf(0, 90, 180, 270)[i])
                         }.show()
@@ -1446,7 +1446,7 @@ class PlayerActivity : AppCompatActivity() {
             })
         }
         layout.addView(value); layout.addView(slider)
-        AlertDialog.Builder(this).setTitle(label).setView(layout)
+        MaterialAlertDialogBuilder(this).setTitle(label).setView(layout)
             .setPositiveButton("Restablecer") { _, _ -> MpmEngine.setPropertyInt(property, 0) }
             .setNegativeButton("Cerrar", null).show()
     }
@@ -1469,7 +1469,7 @@ class PlayerActivity : AppCompatActivity() {
             "Mantener pantalla encendida",
             "Imagen en imagen"
         )
-        AlertDialog.Builder(this).setTitle("INTERFAZ").setItems(options) { _, which ->
+        MaterialAlertDialogBuilder(this).setTitle("INTERFAZ").setItems(options) { _, which ->
             when (which) {
                 0 -> {
                     controlsLocked = !controlsLocked
@@ -1497,7 +1497,7 @@ class PlayerActivity : AppCompatActivity() {
                 6 -> {
                     val values = intArrayOf(5, 10, 15, 30, 60)
                     val current = prefs.getInt("seek_seconds", 10)
-                    AlertDialog.Builder(this).setTitle("Intervalo de avance y retroceso")
+                    MaterialAlertDialogBuilder(this).setTitle("Intervalo de avance y retroceso")
                         .setSingleChoiceItems(arrayOf("5 segundos", "10 segundos", "15 segundos", "30 segundos", "60 segundos"),
                             values.indexOf(current).coerceAtLeast(0)) { dialog, selected ->
                             prefs.edit().putInt("seek_seconds", values[selected]).apply()
@@ -1522,7 +1522,7 @@ class PlayerActivity : AppCompatActivity() {
         val labels = speeds.map { "${it}×" }.toTypedArray()
         val current = MpmEngine.getPropertyDouble("speed") ?: 1.0
         val selected = speeds.indices.minByOrNull { kotlin.math.abs(speeds[it] - current) } ?: 3
-        AlertDialog.Builder(this).setTitle("Velocidad")
+        MaterialAlertDialogBuilder(this).setTitle("Velocidad")
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 MpmEngine.setPropertyDouble("speed", speeds[which])
                 dialog.dismiss()
