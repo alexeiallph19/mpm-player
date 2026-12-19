@@ -84,7 +84,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var contentPage: LinearLayout
-    private var currentTab: String = "home"
+    private var currentTab: String = "folders"
     private lateinit var bottomNavigation: LinearLayout
 
     private fun showHome() {
@@ -135,7 +135,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(8), dp(8), dp(8), dp(10))
             setBackgroundColor(0xFF101010.toInt())
         }
-        listOf("home" to "INICIO", "videos" to "VIDEOS", "folders" to "CARPETAS", "settings" to "AJUSTES").forEach { (tab, label) ->
+        listOf("folders" to "BIBLIOTECA", "videos" to "VÍDEOS", "settings" to "AJUSTES").forEach { (tab, label) ->
             val item = LinearLayout(this).apply {
                 tag = tab
                 orientation = LinearLayout.VERTICAL
@@ -171,7 +171,7 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(root)
         root.requestApplyInsets()
-        renderTab("home")
+        renderTab("folders")
     }
 
     private fun renderTab(tab: String) {
@@ -196,7 +196,7 @@ class MainActivity : AppCompatActivity() {
             "videos" -> {
                 contentPage.addView(sectionLabel("BIBLIOTECA"))
                 contentPage.addView(TextView(this).apply {
-                    text = "Tus vídeos"
+                    text = "Todos los vídeos"
                     textSize = 27f
                     setTextColor(0xFFF2F2F2.toInt())
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -210,7 +210,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 contentPage.addView(libraryStatus)
                 val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                listOf("VÍDEOS" to "all", "CARPETAS" to "folders", "DESCARGAS" to "downloads", "FAVORITOS" to "favorites", "HISTORIAL" to "history").forEach { (label, section) ->
+                listOf("TODOS" to "all", "DESCARGAS" to "downloads", "FAVORITOS" to "favorites", "HISTORIAL" to "history").forEach { (label, section) ->
                     chips.addView(sectionChip(label, section))
                 }
                 contentPage.addView(android.widget.HorizontalScrollView(this).apply {
@@ -229,33 +229,39 @@ class MainActivity : AppCompatActivity() {
                 checkLibraryPermission()
             }
             "folders" -> {
-                contentPage.addView(sectionLabel("EXPLORADOR"))
+                activeSection = "folders"
+                contentPage.addView(sectionLabel("BIBLIOTECA LOCAL"))
                 contentPage.addView(TextView(this).apply {
                     text = "Carpetas"
-                    textSize = 27f
-                    setTextColor(0xFFF2F2F2.toInt())
-                    setPadding(0, dp(5), 0, dp(8))
+                    textSize = 30f
+                    setTextColor(0xFFF4F5F7.toInt())
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setPadding(0, dp(4), 0, dp(5))
                 })
                 contentPage.addView(TextView(this).apply {
-                    text = "Explora una ubicación de tu dispositivo y reproduce sus archivos multimedia."
-                    textSize = 13f
-                    setTextColor(0xFFAAAAAA.toInt())
-                    setPadding(0, 0, 0, dp(18))
+                    text = "Explora tus ubicaciones y continúa donde guardas tus vídeos."
+                    textSize = 12f
+                    setTextColor(0xFF9299A3.toInt())
+                    setPadding(0, 0, 0, dp(15))
                 })
                 libraryStatus = TextView(this).apply {
-                    text = "Selecciona una carpeta para comenzar."
-                    textSize = 12f
-                    setTextColor(0xFFAAAAAA.toInt())
-                    setPadding(0, dp(8), 0, dp(12))
+                    text = "Buscando carpetas…"
+                    textSize = 11f
+                    setTextColor(0xFF9299A3.toInt())
+                    setPadding(0, dp(4), 0, dp(10))
                 }
                 contentPage.addView(libraryStatus)
                 contentPage.addView(libraryList, LinearLayout.LayoutParams(-1, -2))
-                contentPage.addView(action("▰", "ELEGIR CARPETA", "Explorar el almacenamiento del dispositivo") {
+                permissionRow = action("▣", "PERMITIR ACCESO", "Necesario para mostrar tus carpetas") {
+                    val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+                    permissionRequest.launch(p)
+                }
+                permissionRow.visibility = View.GONE
+                contentPage.addView(permissionRow)
+                contentPage.addView(action("＋", "AÑADIR UBICACIÓN", "Elegir una carpeta del almacenamiento") {
                     folderPicker.launch(null)
                 })
-                contentPage.addView(action("▣", "ABRIR ARCHIVO", "Seleccionar un vídeo o audio") {
-                    openMedia.launch(arrayOf("video/*", "audio/*"))
-                })
+                checkLibraryPermission()
             }
             "settings" -> {
                 contentPage.addView(sectionLabel("PREFERENCIAS"))
@@ -311,13 +317,13 @@ class MainActivity : AppCompatActivity() {
 
     @Deprecated("Use OnBackPressedDispatcher")
     override fun onBackPressed() {
-        if (currentTab == "videos" && selectedMediaFolder != null) {
+        if ((currentTab == "videos" || currentTab == "folders") && selectedMediaFolder != null) {
             selectedMediaFolder = null
             activeSection = folderReturnSection
             loadLibrary(folderReturnSection)
         } else if (currentTab == "videos" && activeSection != "all") {
             selectSection("all")
-        } else if (currentTab != "home") {
+        } else if (currentTab != "folders") {
             renderTab("home")
         } else {
             super.onBackPressed()
@@ -331,7 +337,7 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onResume() {
         super.onResume()
-        if (::libraryList.isInitialized && ::libraryStatus.isInitialized && currentTab == "videos" && hasLibraryPermission()) refreshActiveSection()
+        if (::libraryList.isInitialized && ::libraryStatus.isInitialized && (currentTab == "videos" || currentTab == "folders") && hasLibraryPermission()) refreshActiveSection()
     }
     private fun hasLibraryPermission(): Boolean {
         val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -343,7 +349,7 @@ class MainActivity : AppCompatActivity() {
             "history" -> showSavedMedia("library_history", "Historial")
             "downloads" -> loadLibrary("downloads")
             "folders" -> loadLibrary("folders")
-            else -> loadLibrary("all")
+            else -> loadLibrary(if (currentTab == "folders") "folders" else "all")
         }
     }
     private fun selectSection(section: String) {
@@ -418,7 +424,7 @@ class MainActivity : AppCompatActivity() {
                         setTextColor(0xFFB8C6D8.toInt())
                         background = GradientDrawable().apply {
                             setColor(0xFF1D2630.toInt())
-                            cornerRadius = dp(11).toFloat()
+                            cornerRadius = dp(14).toFloat()
                         }
                         setPadding(dp(10), dp(8), dp(10), dp(8))
                         layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) }

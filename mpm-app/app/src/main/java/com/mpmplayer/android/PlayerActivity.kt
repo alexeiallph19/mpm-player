@@ -542,6 +542,8 @@ class PlayerActivity : AppCompatActivity() {
         option("config", "no")
         option("vo", "libmpv")
         option("opengl-es", "yes")
+        // Keep hardware decoding for common codecs; decode AV1 in FFmpeg to avoid unsupported MediaCodec paths.
+        option("hwdec-codecs", "h264,hevc,vp8,vp9")
         option(
             "hwdec",
             if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no"
@@ -642,26 +644,26 @@ class PlayerActivity : AppCompatActivity() {
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(18), dp(22), dp(12))
-            setBackgroundColor(0xF20A0A0A.toInt())
+            setPadding(dp(22), dp(20), dp(22), dp(14))
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xF216171A.toInt()); cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0xFF34383F.toInt()) }
             isClickable = true
             setOnClickListener { }
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         heading.addView(TextView(this).apply {
-            text = if (audio) "AUDIO" else "SUBTÍTULOS"
-            textSize = 17f; letterSpacing = 0.16f
+            text = if (audio) "Audio" else "Subtítulos"
+            textSize = 20f; letterSpacing = 0.01f
             typeface = android.graphics.Typeface.create("sans-serif-medium", 0)
             setTextColor(0xFFFFFFFF.toInt())
         })
         heading.addView(TextView(this).apply {
-            text = if (audio) "Pistas disponibles" else "Pistas · sincronización · apariencia"
+            text = if (audio) "Selecciona una pista de sonido" else "Pistas, sincronización y apariencia"
             textSize = 10f; setTextColor(0xFF969696.toInt()); setPadding(0, dp(3), 0, 0)
         })
         header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(TextView(this).apply {
-            text = "✕"; textSize = 20f; gravity = Gravity.CENTER
+            text = "×"; textSize = 25f; gravity = Gravity.CENTER
             setTextColor(0xFFBDBDBD.toInt()); setPadding(dp(12), dp(4), dp(4), dp(4))
             setOnClickListener { closeTrackOverlay() }
         })
@@ -837,10 +839,10 @@ class PlayerActivity : AppCompatActivity() {
             setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(12), 0, dp(3))
             setOnClickListener { closeTrackOverlay() }
         })
-        val params = FrameLayout.LayoutParams(if (landscape) dp(410) else -1, -2,
+        val params = FrameLayout.LayoutParams(if (landscape) dp(430) else -1, -2,
             if (landscape) Gravity.END or Gravity.CENTER_VERTICAL else Gravity.BOTTOM)
-        if (landscape) params.setMargins(0, dp(10), dp(10), dp(10))
-        else params.setMargins(dp(5), 0, dp(5), dp(5))
+        if (landscape) params.setMargins(0, dp(12), dp(12), dp(12))
+        else params.setMargins(dp(8), 0, dp(8), dp(8))
         overlay.addView(panel, params)
         playerRoot.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         trackOverlay = overlay
