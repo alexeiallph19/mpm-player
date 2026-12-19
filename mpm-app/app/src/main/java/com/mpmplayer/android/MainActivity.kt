@@ -649,7 +649,7 @@ class MainActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine(true)
         }
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Reproducir enlace")
             .setMessage("Pega un enlace directo de vídeo, HLS (.m3u8) o DASH (.mpd).")
             .setView(field)
