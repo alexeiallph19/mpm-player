@@ -542,8 +542,7 @@ class PlayerActivity : AppCompatActivity() {
         option("config", "no")
         option("vo", "libmpv")
         option("opengl-es", "yes")
-        // Keep hardware decoding for common codecs; decode AV1 in FFmpeg to avoid unsupported MediaCodec paths.
-        option("hwdec-codecs", "h264,hevc,vp8,vp9")
+        // Let mpv select hardware decoding per device and codec; AV1 falls back when unsupported.
         option(
             "hwdec",
             if (getSharedPreferences("mpm_settings", MODE_PRIVATE).getBoolean("hwdec", true)) "auto-safe" else "no"
@@ -902,24 +901,54 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showPlayerMenu() {
-        val items = arrayOf("Reproducción", "Audio", "Subtítulos", "Vídeo", "Interfaz",
+        val items = arrayOf("Reproducción", "Decodificador", "Audio", "Subtítulos", "Vídeo", "Interfaz",
             "Información del archivo", if (isFavorite()) "Quitar de Favoritos" else "Añadir a Favoritos",
             "Marcadores", "Capítulos", "Configuración general", "Salir")
         MaterialAlertDialogBuilder(this).setTitle("MPM Player").setItems(items) { _, which ->
             when (which) {
                 0 -> showPlaybackTools()
-                1 -> showAudioTools()
-                2 -> showSubtitleTools()
-                3 -> showVideoTools()
-                4 -> showInterfaceTools()
-                5 -> showMediaInfo()
-                6 -> toggleFavorite()
-                7 -> showBookmarks()
-                8 -> showChapters()
-                9 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
-                10 -> finish()
+                1 -> showDecoderMode()
+                2 -> showAudioTools()
+                3 -> showSubtitleTools()
+                4 -> showVideoTools()
+                5 -> showInterfaceTools()
+                6 -> showMediaInfo()
+                7 -> toggleFavorite()
+                8 -> showBookmarks()
+                9 -> showChapters()
+                10 -> startActivity(android.content.Intent(this, SettingsActivity::class.java))
+                11 -> finish()
             }
         }.show()
+    }
+
+    private fun showDecoderMode() {
+        val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
+        val modes = arrayOf("Automático (recomendado)", "Hardware", "Software")
+        val values = arrayOf("auto-safe", "mediacodec-copy", "no")
+        val current = prefs.getString("decoder_mode", if (prefs.getBoolean("hwdec", true)) "auto-safe" else "no") ?: "auto-safe"
+        val selected = values.indexOf(current).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Decodificación de vídeo")
+            .setSingleChoiceItems(modes, selected) { dialog, which ->
+                val mode = values[which]
+                prefs.edit().putString("decoder_mode", mode).putBoolean("hwdec", mode != "no").apply()
+                try {
+                    MpmEngine.setPropertyString("hwdec", mode)
+                    android.widget.Toast.makeText(
+                        this,
+                        if (mode == "auto-safe") "Decodificación automática activada"
+                        else if (mode == "no") "Decodificación por software seleccionada"
+                        else "Decodificación por hardware seleccionada",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                } catch (error: Exception) {
+                    android.widget.Toast.makeText(this, "Se aplicará al abrir el siguiente vídeo", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cerrar", null)
+            .show()
     }
 
 
