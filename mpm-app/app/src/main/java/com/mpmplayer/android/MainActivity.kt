@@ -660,7 +660,7 @@ class MainActivity : AppCompatActivity() {
                 if (uri != null && (uri.scheme == "https" || uri.scheme == "http") && !uri.host.isNullOrBlank()) {
                     launchPlayer(uri)
                 } else {
-                    AlertDialog.Builder(this).setMessage("El enlace no es válido. Usa una dirección http:// o https:// completa.").setPositiveButton("Aceptar", null).show()
+                    MaterialAlertDialogBuilder(this).setMessage("El enlace no es válido. Usa una dirección http:// o https:// completa.").setPositiveButton("Aceptar", null).show()
                 }
             }.show()
     }
