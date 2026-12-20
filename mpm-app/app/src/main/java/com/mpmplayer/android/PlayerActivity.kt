@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Environment
 import android.view.Gravity
+import android.view.PixelCopy
 import android.view.View
 import android.util.Log
 import android.util.Rational
@@ -1172,21 +1173,61 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun captureFrame() {
-        if (!initialized) return
+        if (!initialized || isFinishing || isDestroyed) return
         val stamp = System.currentTimeMillis()
+
+        // Show a screen-sized preview immediately. PixelCopy reads the displayed
+        // SurfaceView asynchronously and does not issue pause/seek commands to mpv.
+        if (surface.width > 0 && surface.height > 0) {
+            val previewBitmap = try {
+                android.graphics.Bitmap.createBitmap(
+                    surface.width.coerceAtMost(960),
+                    surface.height.coerceAtMost(540),
+                    android.graphics.Bitmap.Config.ARGB_8888
+                )
+            } catch (_: Exception) { null }
+            if (previewBitmap != null) {
+                try {
+                    PixelCopy.request(surface, previewBitmap, { result ->
+                        if (result == PixelCopy.SUCCESS && !isFinishing && !isDestroyed) {
+                            showCapturePreview(null, previewBitmap)
+                        } else {
+                            previewBitmap.recycle()
+                        }
+                    }, handler)
+                } catch (_: Exception) {
+                    previewBitmap.recycle()
+                }
+            }
+        }
+
         captureExecutor.execute {
             val tempFile = java.io.File(cacheDir, "mpm-capture-$stamp.png")
             try {
                 if (tempFile.exists()) tempFile.delete()
-                // Keep the screenshot command and file operations off the UI thread.
                 if (!initialized || isFinishing || isDestroyed) return@execute
-                // mpv's synchronous screenshot command returns after the image has
-                // been written. Do not poll file length: a short-lived unchanged
-                // size is not proof that the screenshot command has completed.
-                MpmEngine.command(arrayOf("screenshot-to-file", tempFile.absolutePath, "video"))
-                if (!tempFile.isFile || tempFile.length() <= 0L) {
-                    throw IllegalStateException("libmpv no generó el archivo de captura")
+
+                // mpv_command_async queues the screenshot on mpv's core thread;
+                // the GL render thread is not held while the full-resolution PNG is encoded.
+                MpmEngine.commandAsync(arrayOf("screenshot-to-file", tempFile.absolutePath, "video"))
+
+                // screenshot-to-file completes asynchronously. Wait for a stable,
+                // non-empty file on this worker only; never block playback/UI.
+                var previousLength = -1L
+                var stableChecks = 0
+                val deadline = System.currentTimeMillis() + 10000L
+                while (System.currentTimeMillis() < deadline) {
+                    if (!initialized || isFinishing || isDestroyed) return@execute
+                    val length = if (tempFile.isFile) tempFile.length() else 0L
+                    if (length > 0L && length == previousLength) stableChecks++ else stableChecks = 0
+                    if (stableChecks >= 3) break
+                    previousLength = length
+                    Thread.sleep(90L)
                 }
+                if (!tempFile.isFile || tempFile.length() <= 0L || stableChecks < 3) {
+                    throw IllegalStateException("La captura no terminó de guardarse")
+                }
+
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, "MPM-$stamp.png")
                     put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
@@ -1199,12 +1240,16 @@ class PlayerActivity : AppCompatActivity() {
                     contentResolver.openOutputStream(uri, "w")?.use { output ->
                         tempFile.inputStream().use { input -> input.copyTo(output) }
                     } ?: throw IllegalStateException("No se pudo escribir la captura")
-                    val previewOptions = android.graphics.BitmapFactory.Options().apply { inSampleSize = 4; inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 }
+                    val previewOptions = android.graphics.BitmapFactory.Options().apply {
+                        inSampleSize = 4
+                        inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                    }
                     val thumbnail = android.graphics.BitmapFactory.decodeFile(tempFile.absolutePath, previewOptions)
                     val completed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                     contentResolver.update(uri, completed, null, null)
                     runOnUiThread {
                         if (!isFinishing && !isDestroyed) showCapturePreview(uri, thumbnail)
+                        else thumbnail?.recycle()
                     }
                 } catch (error: Exception) {
                     contentResolver.delete(uri, null, null)
@@ -1222,7 +1267,7 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun showCapturePreview(uri: Uri, thumbnail: android.graphics.Bitmap?) {
+    private fun showCapturePreview(uri: Uri?, thumbnail: android.graphics.Bitmap?) {
         val preview = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1233,11 +1278,12 @@ class PlayerActivity : AppCompatActivity() {
                 cornerRadius = dp(12).toFloat()
             }
             elevation = dp(10).toFloat()
-            isClickable = true
+            isClickable = uri != null
             setOnClickListener {
+                val savedUri = uri ?: return@setOnClickListener
                 try {
                     val view = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "image/png")
+                        setDataAndType(savedUri, "image/png")
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     startActivity(view)
@@ -1256,13 +1302,13 @@ class PlayerActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, 0, 0)
             addView(TextView(this@PlayerActivity).apply {
-                text = "Captura guardada"
+                text = if (uri == null) "Capturando…" else "Captura guardada"
                 textSize = 12f
                 setTextColor(0xFFF4F4F4.toInt())
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             })
             addView(TextView(this@PlayerActivity).apply {
-                text = "Toca para ver · Descargas"
+                text = if (uri == null) "Vista previa · Guardando original" else "Toca para ver · Descargas"
                 textSize = 10f
                 setTextColor(0xFFB0B4BA.toInt())
                 setPadding(0, dp(3), 0, 0)

@@ -19,6 +19,7 @@ import android.widget.GridLayout
 import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.util.concurrent.Executors
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -38,6 +39,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var libraryList: GridLayout
     private lateinit var libraryStatus: TextView
     private lateinit var permissionRow: View
+    private val thumbnailExecutor = Executors.newFixedThreadPool(2) { task -> Thread(task, "MPM-library-thumbnails").apply { isDaemon = true } }
     private var activeSection: String = "all"
     private var selectedMediaFolder: String? = null
     private var folderReturnSection: String = "folders"
@@ -99,17 +101,17 @@ class MainActivity : AppCompatActivity() {
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brand.addView(TextView(this).apply {
-            text = "MPM"
-            textSize = 29f
-            letterSpacing = 0.04f
-            setTextColor(0xFFF4F4F4.toInt())
-            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            text = "MPM Player"
+            textSize = 23f
+            letterSpacing = -0.02f
+            setTextColor(0xFFF5F6F8.toInt())
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         })
         brand.addView(TextView(this).apply {
-            text = "PLAYER"
+            text = "TU COLECCIÓN LOCAL"
             textSize = 9f
-            letterSpacing = 0.28f
-            setTextColor(0xFF858585.toInt())
+            letterSpacing = 0.18f
+            setTextColor(0xFF9299A3.toInt())
         })
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(TextView(this).apply {
@@ -197,11 +199,17 @@ class MainActivity : AppCompatActivity() {
             "videos" -> {
                 contentPage.addView(sectionLabel("BIBLIOTECA"))
                 contentPage.addView(TextView(this).apply {
-                    text = "Todos los vídeos"
-                    textSize = 27f
-                    setTextColor(0xFFF2F2F2.toInt())
+                    text = "Vídeos"
+                    textSize = 30f
+                    setTextColor(0xFFF5F6F8.toInt())
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    setPadding(0, dp(5), 0, dp(8))
+                    setPadding(0, dp(3), 0, dp(2))
+                })
+                contentPage.addView(TextView(this).apply {
+                    text = "Tu contenido, listo para reproducir."
+                    textSize = 12f
+                    setTextColor(0xFF9299A3.toInt())
+                    setPadding(0, 0, 0, dp(8))
                 })
                 libraryStatus = TextView(this).apply {
                     text = "Buscando vídeos…"
@@ -225,8 +233,35 @@ class MainActivity : AppCompatActivity() {
                 }
                 permissionRow.visibility = View.GONE
                 contentPage.addView(permissionRow)
-                contentPage.addView(action("↕", "ORDENAR", "Nombre, fecha o tamaño") { showSortOptions() })
-                contentPage.addView(action("↻", "ACTUALIZAR", "Volver a buscar vídeos") { checkLibraryPermission() })
+                val libraryTools = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(10), 0, dp(4))
+                }
+                libraryTools.addView(TextView(this).apply {
+                    text = "ORDENAR  ↕"
+                    textSize = 10f
+                    letterSpacing = 0.08f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFE8EAED.toInt())
+                    background = GradientDrawable().apply { setColor(0xFF202328.toInt()); cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0xFF343941.toInt()) }
+                    setPadding(dp(14), dp(9), dp(14), dp(9))
+                    isClickable = true
+                    setOnClickListener { showSortOptions() }
+                })
+                libraryTools.addView(TextView(this).apply {
+                    text = "ACTUALIZAR  ↻"
+                    textSize = 10f
+                    letterSpacing = 0.08f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFE8EAED.toInt())
+                    background = GradientDrawable().apply { setColor(0xFF202328.toInt()); cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0xFF343941.toInt()) }
+                    setPadding(dp(14), dp(9), dp(14), dp(9))
+                    isClickable = true
+                    setOnClickListener { checkLibraryPermission() }
+                    layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) }
+                })
+                contentPage.addView(libraryTools)
                 checkLibraryPermission()
             }
             "folders" -> {
@@ -325,7 +360,7 @@ class MainActivity : AppCompatActivity() {
         } else if (currentTab == "videos" && activeSection != "all") {
             selectSection("all")
         } else if (currentTab != "folders") {
-            renderTab("home")
+            super.onBackPressed()
         } else {
             super.onBackPressed()
         }
@@ -338,7 +373,8 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onResume() {
         super.onResume()
-        if (::libraryList.isInitialized && ::libraryStatus.isInitialized && (currentTab == "videos" || currentTab == "folders") && hasLibraryPermission()) refreshActiveSection()
+        // MainActivity remains alive while SettingsActivity is on top. Keep the current
+        // library and scroll position instead of querying MediaStore on every return.
     }
     private fun hasLibraryPermission(): Boolean {
         val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -365,8 +401,8 @@ class MainActivity : AppCompatActivity() {
     }
     private fun sectionChip(label: String, section: String): TextView = TextView(this).apply {
         text = label; textSize = 10f; letterSpacing = 0.05f; gravity = Gravity.CENTER
-        setTextColor(0xFFF2F2F2.toInt()); setPadding(dp(12), dp(9), dp(12), dp(9))
-        background = GradientDrawable().apply { setColor(if (activeSection == section) 0xFF303030.toInt() else 0xFF151515.toInt()); setStroke(dp(1), 0xFF383838.toInt()); cornerRadius = dp(4).toFloat() }
+        setTextColor(if (activeSection == section) 0xFFFFFFFF.toInt() else 0xFFB8BEC8.toInt()); setPadding(dp(14), dp(9), dp(14), dp(9))
+        background = GradientDrawable().apply { setColor(if (activeSection == section) 0xFFFF7A1A.toInt() else 0xFF202328.toInt()); setStroke(dp(1), if (activeSection == section) 0xFFFF7A1A.toInt() else 0xFF343941.toInt()); cornerRadius = dp(20).toFloat() }
         isClickable = true; isFocusable = true; setOnClickListener { selectSection(section) }
         layoutParams = LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(6) }
     }
@@ -530,15 +566,28 @@ class MainActivity : AppCompatActivity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(7), dp(7), dp(7), dp(9))
-            background = GradientDrawable().apply { setColor(0xFF151515.toInt()); setStroke(dp(1), 0xFF292929.toInt()); cornerRadius = dp(12).toFloat() }
+            background = GradientDrawable().apply { setColor(0xFF171A1F.toInt()); setStroke(dp(1), 0xFF292E35.toInt()); cornerRadius = dp(13).toFloat() }
             isClickable = true; isFocusable = true; setOnClickListener { launchPlayer(uri) }
         }
-        val preview = FrameLayout(this).apply { setBackgroundColor(0xFF242424.toInt()) }
-        val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(0xFF242424.toInt()); contentDescription = name }
-        try { if (Build.VERSION.SDK_INT >= 29) image.setImageBitmap(contentResolver.loadThumbnail(uri, android.util.Size(dp(300), dp(170)), null)) } catch (_: Exception) { }
+        val preview = FrameLayout(this).apply { setBackgroundColor(0xFF20242A.toInt()) }
+        val image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(0xFF20242A.toInt())
+            contentDescription = name
+            tag = uri.toString()
+        }
+        thumbnailExecutor.execute {
+            val bitmap = try {
+                if (Build.VERSION.SDK_INT >= 29) contentResolver.loadThumbnail(uri, android.util.Size(dp(480), dp(270)), null) else null
+            } catch (_: Exception) { null }
+            if (bitmap != null) runOnUiThread {
+                if (!isFinishing && !isDestroyed && image.tag == uri.toString()) image.setImageBitmap(bitmap)
+                else bitmap.recycle()
+            }
+        }
         preview.addView(image, FrameLayout.LayoutParams(-1, -1))
-        val playMark = TextView(this).apply { text = "▶"; textSize = 18f; gravity = Gravity.CENTER; setTextColor(0xFFEDEDED.toInt()); background = GradientDrawable().apply { setColor(0x99000000.toInt()); shape = GradientDrawable.OVAL } }
-        preview.addView(playMark, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
+        val playMark = TextView(this).apply { text = "▶"; textSize = 15f; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); background = GradientDrawable().apply { setColor(0xFFFF7A1A.toInt()); shape = GradientDrawable.OVAL } }
+        preview.addView(playMark, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
         val meta = if (duration > 0) {
             val totalSeconds = duration / 1000
             val hours = totalSeconds / 3600
@@ -549,8 +598,8 @@ class MainActivity : AppCompatActivity() {
         } else if (size > 0) String.format(Locale.US, "%.1f MB", size / 1e6) else "VÍDEO"
         val durationLabel = TextView(this).apply { text = meta; textSize = 9f; setTextColor(0xFFFFFFFF.toInt()); setPadding(dp(6), dp(3), dp(6), dp(3)); background = GradientDrawable().apply { setColor(0xCC080808.toInt()); cornerRadius = dp(3).toFloat() } }
         preview.addView(durationLabel, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(5), dp(5)) })
-        card.addView(preview, LinearLayout.LayoutParams(-1, dp(104)))
-        card.addView(TextView(this).apply { text = name; textSize = 11f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFFF1F1F1.toInt()); setPadding(dp(2), dp(8), dp(2), 0) }, LinearLayout.LayoutParams(-1, -2))
+        card.addView(preview, LinearLayout.LayoutParams(-1, dp(112)))
+        card.addView(TextView(this).apply { text = name; textSize = 12f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFFF1F3F5.toInt()); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setPadding(dp(3), dp(9), dp(3), dp(2)) }, LinearLayout.LayoutParams(-1, -2))
         return card.apply { layoutParams = GridLayout.LayoutParams().apply { width = 0; height = -2; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f); setMargins(dp(4), dp(5), dp(4), dp(5)) } }
     }
     private fun showSavedMedia(key: String, heading: String) {
