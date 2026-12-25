@@ -1675,11 +1675,16 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        // Settings is a separate Activity. Keep the EGL/libmpv renderer alive across
-        // that transition; tearing it down here was leaving audio running over a black
-        // surface on devices that do not recreate the GL context reliably.
-        if (::surface.isInitialized) {
+        // Picture-in-Picture keeps the video surface visible while the Activity is
+        // paused. Do not pause GLSurfaceView here: doing so freezes the last GL frame
+        // (or leaves a partially black frame) while libmpv audio continues normally.
+        // The GL renderer must keep drawing for the entire time the PiP window is visible.
+        if (::surface.isInitialized && !isInPictureInPictureMode) {
+            // Settings is a separate Activity. Keep the EGL/libmpv renderer alive across
+            // that transition; tearing it down here can leave audio over a black surface.
             rendererReleaseConfirmed = surface.pauseSurface(isFinishing)
+        } else if (::surface.isInitialized) {
+            Log.i("MPMPlayer", "Se mantiene la superficie OpenGL activa durante PiP")
         }
         super.onPause()
     }
