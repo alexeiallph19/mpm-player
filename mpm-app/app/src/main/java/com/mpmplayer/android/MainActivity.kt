@@ -547,24 +547,27 @@ class MainActivity : AppCompatActivity() {
                     })
                 }
             } else {
-                val back = TextView(this).apply {
-                    text = "‹   Todas las carpetas"
-                    textSize = 13f
-                    setTextColor(0xFFE0E0E0.toInt())
-                    setPadding(dp(8), dp(12), dp(8), dp(12))
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener {
-                        selectedMediaFolder = null
-                        activeSection = folderReturnSection
-                        loadLibrary(folderReturnSection)
+                if (folderPath != null) {
+                    val back = TextView(this).apply {
+                        text = "‹   Todas las carpetas"
+                        textSize = 13f
+                        setTextColor(0xFFE0E0E0.toInt())
+                        setPadding(dp(8), dp(12), dp(8), dp(12))
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener {
+                            selectedMediaFolder = null
+                            activeSection = folderReturnSection
+                            loadLibrary(folderReturnSection)
+                        }
                     }
+                    libraryList.addView(back, GridLayout.LayoutParams().apply {
+                        width = -1
+                        height = -2
+                        columnSpec = GridLayout.spec(0, 2)
+                    })
+    
                 }
-                libraryList.addView(back, GridLayout.LayoutParams().apply {
-                    width = -1
-                    height = -2
-                    columnSpec = GridLayout.spec(0, 2)
-                })
                 videos.filter { folderPath == null || it.folder.equals(folderPath, true) }.forEach { item ->
                     libraryList.addView(mediaRow(item.uri, item.name, item.duration, item.size))
                 }
