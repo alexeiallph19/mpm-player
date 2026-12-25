@@ -19,24 +19,44 @@ class SettingsActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(28), dp(22), dp(24))
-            setBackgroundColor(0xFF090909.toInt())
+            setPadding(dp(18), dp(16), dp(18), dp(28))
+            setBackgroundColor(0xFF080A0D.toInt())
         }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
 
-        page.addView(TextView(this).apply {
-            text = "MPM  /  PLAYER"
-            textSize = 10f
-            letterSpacing = 0.22f
-            setTextColor(0xFF888888.toInt())
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(22))
+        }
+        toolbar.addView(TextView(this).apply {
+            text = "‹"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFF2F4F7.toInt())
+            background = GradientDrawable().apply {
+                setColor(0xFF1A2029.toInt())
+                cornerRadius = dp(13).toFloat()
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(13) })
+        val toolbarTitle = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        toolbarTitle.addView(TextView(this).apply {
+            text = "MPM PLAYER"
+            textSize = 9f
+            letterSpacing = 0.18f
+            setTextColor(0xFFFF8A35.toInt())
         })
-        page.addView(TextView(this).apply {
-            text = "Configuración"
-            textSize = 27f
-            setTextColor(0xFFF2F2F2.toInt())
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            setPadding(0, dp(7), 0, dp(22))
+        toolbarTitle.addView(TextView(this).apply {
+            text = "Ajustes"
+            textSize = 23f
+            setTextColor(0xFFF4F6F8.toInt())
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         })
+        toolbar.addView(toolbarTitle)
+        page.addView(toolbar)
         heading(page, "REPRODUCCIÓN")
         page.addView(toggleRow("Decodificación por hardware", "Usar el decodificador disponible del dispositivo.", "hwdec", true, prefs))
         heading(page, "BIBLIOTECA")
@@ -93,7 +113,7 @@ class SettingsActivity : AppCompatActivity() {
         page.addView(toggleRow("Giro automático", "Permitir cambiar entre las orientaciones compatibles.", "rotate", true, prefs))
         heading(page, "ACERCA DE")
         page.addView(TextView(this).apply {
-            text = "MPM Player 0.9.11\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
+            text = "MPM Player\nReproductor multimedia independiente para Android.\nMotor interno: libmpv."
             textSize = 12f
             setLineSpacing(dp(5).toFloat(), 1f)
             setTextColor(0xFF9A9A9A.toInt())
@@ -107,8 +127,8 @@ class SettingsActivity : AppCompatActivity() {
             this.text = text
             textSize = 10f
             letterSpacing = 0.18f
-            setTextColor(0xFF858585.toInt())
-            setPadding(0, dp(22), 0, dp(9))
+            setTextColor(0xFFFF8A35.toInt())
+            setPadding(dp(2), dp(24), 0, dp(10))
         })
     }
 
@@ -124,9 +144,9 @@ class SettingsActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(12), dp(10), dp(12))
             background = GradientDrawable().apply {
-                setColor(0xFF151515.toInt())
-                setStroke(dp(1), 0xFF2D2D2D.toInt())
-                cornerRadius = dp(12).toFloat()
+                setColor(0xFF141A22.toInt())
+                setStroke(dp(1), 0xFF28313D.toInt())
+                cornerRadius = dp(15).toFloat()
             }
         }
         val textColumn = LinearLayout(this).apply {
@@ -135,13 +155,13 @@ class SettingsActivity : AppCompatActivity() {
         textColumn.addView(TextView(this).apply {
             text = title
             textSize = 13f
-            setTextColor(0xFFF0F0F0.toInt())
+            setTextColor(0xFFF0F2F5.toInt())
             typeface = Typeface.DEFAULT_BOLD
         })
         textColumn.addView(TextView(this).apply {
             text = detail
             textSize = 10f
-            setTextColor(0xFF969696.toInt())
+            setTextColor(0xFF9AA4B2.toInt())
             setPadding(0, dp(4), 0, 0)
         })
         row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
