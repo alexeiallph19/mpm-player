@@ -97,7 +97,7 @@ class MainActivity : AppCompatActivity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(17), dp(18), dp(15))
+            setPadding(dp(18), dp(10), dp(18), dp(10))
             setBackgroundColor(0xFF0D1015.toInt())
         }
         val mark = TextView(this).apply {
@@ -107,22 +107,23 @@ class MainActivity : AppCompatActivity() {
             setTextColor(0xFFFFFFFF.toInt())
             typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
             background = GradientDrawable().apply {
-                setColor(0xFFFF7A1A.toInt())
-                cornerRadius = dp(13).toFloat()
+                setColor(0xFF79AFFF.toInt())
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFF34465D.toInt())
             }
         }
-        header.addView(mark, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
+        header.addView(mark, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) })
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         brand.addView(TextView(this).apply {
             text = "MPM Player"
-            textSize = 19f
+            textSize = 17f
             setTextColor(0xFFF5F6F8.toInt())
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         })
         brand.addView(TextView(this).apply {
             text = "REPRODUCTOR MULTIMEDIA"
-            textSize = 8f
-            letterSpacing = 0.14f
+            textSize = 7f
+            letterSpacing = 0.12f
             setTextColor(0xFF8B929D.toInt())
         })
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
@@ -156,8 +157,8 @@ class MainActivity : AppCompatActivity() {
         bottomNavigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(9), dp(12), dp(9))
-            setBackgroundColor(0xFF0D1015.toInt())
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            setBackgroundColor(0xFF0A0D12.toInt())
         }
         listOf("videos" to "Biblioteca", "settings" to "Ajustes").forEach { (tab, label) ->
             val item = LinearLayout(this).apply {
@@ -177,7 +178,7 @@ class MainActivity : AppCompatActivity() {
                 text = if (tab == "videos") "▦" else "⚙"
                 textSize = 20f
                 gravity = Gravity.CENTER
-                setTextColor(if (tab == currentTab) 0xFFFF8A35.toInt() else 0xFF858D99.toInt())
+                setTextColor(if (tab == currentTab) 0xFF79AFFF.toInt() else 0xFF858D99.toInt())
             })
             item.addView(TextView(this).apply {
                 text = label
@@ -226,9 +227,9 @@ class MainActivity : AppCompatActivity() {
                 activeSection = if (activeSection.isBlank()) "all" else activeSection
                 contentPage.addView(TextView(this).apply {
                     text = "TU BIBLIOTECA"
-                    textSize = 9f
-                    letterSpacing = 0.20f
-                    setTextColor(0xFFFF8A35.toInt())
+                    textSize = 8f
+                    letterSpacing = 0.16f
+                    setTextColor(0xFF79AFFF.toInt())
                 })
                 contentPage.addView(TextView(this).apply {
                     text = when (activeSection) {
@@ -238,16 +239,16 @@ class MainActivity : AppCompatActivity() {
                         "folders" -> "Carpetas"
                         else -> "Vídeos"
                     }
-                    textSize = 29f
+                    textSize = 25f
                     setTextColor(0xFFF5F6F8.toInt())
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     setPadding(0, dp(4), 0, dp(2))
                 })
                 val intro = TextView(this).apply {
-                    text = "Tus archivos, organizados en un solo lugar."
-                    textSize = 12f
+                    text = "Tu colección"
+                    textSize = 11f
                     setTextColor(0xFF929BA8.toInt())
-                    setPadding(0, 0, 0, dp(15))
+                    setPadding(0, 0, 0, dp(10))
                 }
                 contentPage.addView(intro)
                 val libraryTools = LinearLayout(this).apply {
@@ -261,9 +262,9 @@ class MainActivity : AppCompatActivity() {
                     gravity = Gravity.CENTER
                     setTextColor(0xFFE9EDF3.toInt())
                     background = GradientDrawable().apply {
-                        setColor(0xFF1A2029.toInt())
-                        setStroke(dp(1), 0xFF303946.toInt())
-                        cornerRadius = dp(12).toFloat()
+                        setColor(0xFF151B24.toInt())
+                        setStroke(dp(1), 0xFF273343.toInt())
+                        cornerRadius = dp(10).toFloat()
                     }
                     setPadding(dp(13), dp(10), dp(13), dp(10))
                     isClickable = true
@@ -446,8 +447,8 @@ class MainActivity : AppCompatActivity() {
     }
     private fun sectionChip(label: String, section: String): TextView = TextView(this).apply {
         text = label; textSize = 10f; letterSpacing = 0.05f; gravity = Gravity.CENTER
-        setTextColor(if (activeSection == section) 0xFFFFFFFF.toInt() else 0xFFB8BEC8.toInt()); setPadding(dp(14), dp(9), dp(14), dp(9))
-        background = GradientDrawable().apply { setColor(if (activeSection == section) 0xFFFF7A1A.toInt() else 0xFF202328.toInt()); setStroke(dp(1), if (activeSection == section) 0xFFFF7A1A.toInt() else 0xFF343941.toInt()); cornerRadius = dp(20).toFloat() }
+        setTextColor(if (activeSection == section) 0xFFFFFFFF.toInt() else 0xFFB8BEC8.toInt()); setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = GradientDrawable().apply { setColor(if (activeSection == section) 0xFF79AFFF.toInt() else 0xFF202328.toInt()); setStroke(dp(1), if (activeSection == section) 0xFF79AFFF.toInt() else 0xFF343941.toInt()); cornerRadius = dp(20).toFloat() }
         isClickable = true; isFocusable = true; setOnClickListener { selectSection(section) }
         layoutParams = LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(6) }
     }
@@ -631,7 +632,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         preview.addView(image, FrameLayout.LayoutParams(-1, -1))
-        val playMark = TextView(this).apply { text = "▶"; textSize = 15f; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); background = GradientDrawable().apply { setColor(0xFFFF7A1A.toInt()); shape = GradientDrawable.OVAL } }
+        val playMark = TextView(this).apply { text = "▶"; textSize = 15f; gravity = Gravity.CENTER; setTextColor(0xFFFFFFFF.toInt()); background = GradientDrawable().apply { setColor(0xFF79AFFF.toInt()); shape = GradientDrawable.OVAL } }
         preview.addView(playMark, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
         val meta = if (duration > 0) {
             val totalSeconds = duration / 1000
@@ -643,7 +644,7 @@ class MainActivity : AppCompatActivity() {
         } else if (size > 0) String.format(Locale.US, "%.1f MB", size / 1e6) else "VÍDEO"
         val durationLabel = TextView(this).apply { text = meta; textSize = 9f; setTextColor(0xFFFFFFFF.toInt()); setPadding(dp(6), dp(3), dp(6), dp(3)); background = GradientDrawable().apply { setColor(0xCC080808.toInt()); cornerRadius = dp(3).toFloat() } }
         preview.addView(durationLabel, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(5), dp(5)) })
-        card.addView(preview, LinearLayout.LayoutParams(-1, dp(142)))
+        card.addView(preview, LinearLayout.LayoutParams(-1, dp(126)))
         card.addView(TextView(this).apply { text = name; textSize = 12f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFFF1F3F5.toInt()); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setPadding(dp(4), dp(10), dp(4), dp(2)) }, LinearLayout.LayoutParams(-1, -2))
         return card.apply { layoutParams = GridLayout.LayoutParams().apply { width = 0; height = -2; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f); setMargins(dp(4), dp(5), dp(4), dp(5)) } }
     }

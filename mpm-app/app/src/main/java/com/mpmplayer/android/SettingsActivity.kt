@@ -19,7 +19,7 @@ class SettingsActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("mpm_settings", MODE_PRIVATE)
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(28))
+            setPadding(dp(16), dp(12), dp(16), dp(24))
             setBackgroundColor(0xFF080A0D.toInt())
         }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
@@ -47,7 +47,7 @@ class SettingsActivity : AppCompatActivity() {
             text = "MPM PLAYER"
             textSize = 9f
             letterSpacing = 0.18f
-            setTextColor(0xFFFF8A35.toInt())
+            setTextColor(0xFF79AFFF.toInt())
         })
         toolbarTitle.addView(TextView(this).apply {
             text = "Ajustes"
@@ -127,7 +127,7 @@ class SettingsActivity : AppCompatActivity() {
             this.text = text
             textSize = 10f
             letterSpacing = 0.18f
-            setTextColor(0xFFFF8A35.toInt())
+            setTextColor(0xFF79AFFF.toInt())
             setPadding(dp(2), dp(24), 0, dp(10))
         })
     }
@@ -144,9 +144,9 @@ class SettingsActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(12), dp(10), dp(12))
             background = GradientDrawable().apply {
-                setColor(0xFF141A22.toInt())
-                setStroke(dp(1), 0xFF28313D.toInt())
-                cornerRadius = dp(15).toFloat()
+                setColor(0xFF121821.toInt())
+                setStroke(dp(1), 0xFF263344.toInt())
+                cornerRadius = dp(13).toFloat()
             }
         }
         val textColumn = LinearLayout(this).apply {
